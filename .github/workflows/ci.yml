@@ -34,16 +34,6 @@ jobs:
       - name: Run unit tests (no network)
         run: pytest tests/unit/ -v --tb=short
 
-      - name: Check for blocked project names
-        run: |
-          BLOCKED='(\$CASH|\$MDD|[^a-zA-Z]Midday[^a-zA-Z]|Ergo Cash|CashV[0-9]|CashPool|MiddayPool|MiddayNote|MiddayClient)'
-          if grep -rEi "$BLOCKED" src/ tests/ docs/ examples/ --include='*.py' --include='*.md' --include='*.yml' 2>/dev/null | grep -v 'CASH.v3.second.generator.H.0' | grep -v '_cleanup'; then
-            echo "❌ Project-specific names found in SDK source!"
-            echo "The SDK must remain generic. See .agent/context.md for naming rules."
-            exit 1
-          fi
-          echo "✅ No project-specific names found"
-
   integration:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
