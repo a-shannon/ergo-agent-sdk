@@ -14,6 +14,7 @@ MAINNET_P2SH = "7PSxKq94ynbCvfpQZLQo4a8Dc5EEPAgmdsFR4Uj"
 TESTNET_P2S = "5AgXz2NXdiESoj2LjXeJdUiTqQRBdRmAvbL2YG6VQTtC7Szn9r9REHSU"
 TESTNET_P2SH = "qWtzD1kcxSaDdD8nfFZZ5t1QqXQTYcfBXgTvAAF"
 P2S_WITH_P2PK_TREE = "3uSPr3dDhtT6e8biJZDLMN22NyPDYp4mDwKxCdYN8AwDedicJFtHjwRW8"
+INVALID_POINT = "9iQYsHhJZcqt4J6NhiNnzNtM6f7i266fbBQzRwr5TNjqJnkXSHh"
 
 
 @pytest.mark.parametrize("address", [MAINNET_P2PK, TESTNET_P2PK])
@@ -124,6 +125,20 @@ def test_mainnet_p2s_with_p2pk_script_needs_exact_listing():
     SafetyConfig(allowed_contracts=[P2S_WITH_P2PK_TREE]).validate_send(
         1.0, P2S_WITH_P2PK_TREE
     )
+
+
+def test_invalid_point_is_not_classified_as_a_wallet_address():
+    from ergo_agent.core.address import (
+        get_address_type,
+        is_mainnet_address,
+        is_p2pk_address,
+        is_valid_address,
+    )
+
+    assert not is_valid_address(INVALID_POINT)
+    assert not is_mainnet_address(INVALID_POINT)
+    assert not is_p2pk_address(INVALID_POINT)
+    assert get_address_type(INVALID_POINT) == "invalid"
 
 
 @pytest.mark.parametrize(

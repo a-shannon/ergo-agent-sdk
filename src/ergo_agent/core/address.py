@@ -23,6 +23,7 @@ _BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 def _address_bytes(address: str) -> bytes:
     """Decode an Ergo address and verify its four-byte checksum."""
+    validate_address(address)
     if not isinstance(address, str) or not address:
         raise ValueError("Address must be a nonempty string")
     value = 0

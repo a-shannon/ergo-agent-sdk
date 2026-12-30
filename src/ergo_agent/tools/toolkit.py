@@ -36,7 +36,6 @@ from ergo_agent.defi.oracle import OracleReader
 from ergo_agent.defi.rosen import RosenBridge
 from ergo_agent.defi.sigmausd import SigmaUSD
 from ergo_agent.defi.spectrum import SpectrumDEX
-from ergo_agent.defi.treasury import ErgoTreasury
 from ergo_agent.tools.safety import SafetyConfig, SafetyViolation
 
 logger = logging.getLogger("ergo_agent.toolkit")
@@ -63,7 +62,6 @@ class ErgoToolkit:
         self._spectrum = SpectrumDEX(node)
         self._sigmausd = SigmaUSD(node)
         self._rosen = RosenBridge(node)
-        self._treasury = ErgoTreasury(node)
 
     # ------------------------------------------------------------------
     # Read-only actions (no safety checks needed)
@@ -326,32 +324,11 @@ class ErgoToolkit:
         )
 
     def create_treasury_proposal(self, treasury_address: str, target_address: str, amount_erg: float, description: str) -> dict[str, Any]:
-        """
-        Create a new funding proposal for an Ergo Treasury or MultiSig wallet.
-        """
-        self._safety.validate_rate_limit()
-
-        # We need a small amount of ERG (0.01) to fund the proposal box
-        if self._safety.dry_run:
-            return {
-                "status": "dry_run",
-                "treasury": treasury_address,
-                "target": target_address,
-                "amount_erg": amount_erg,
-                "description": description
-            }
-
-        tx = self._treasury.build_proposal_tx(treasury_address, target_address, amount_erg, description, self._wallet)
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-        self._safety.record_action(erg_spent=0.01)
-        return {
-            "status": "success",
-            "tx_id": tx_id,
-            "treasury": treasury_address,
-            "target": target_address,
-            "amount_erg": amount_erg
-        }
+        """Refuse the unverified governance proposal path."""
+        raise RuntimeError(
+            "Treasury proposals are unavailable: the SDK has no verified governance contract. "
+            "Use a validated DAO-specific client for proposals."
+        )
 
 
 
@@ -392,7 +369,6 @@ class ErgoToolkit:
             "get_rosen_bridge_status": lambda _: self.get_rosen_bridge_status(),
             "send_funds": lambda i: self.send_funds(**i),
             "mint_token": lambda i: self.mint_token(**i),
-            "create_treasury_proposal": lambda i: self.create_treasury_proposal(**i),
         }
 
         fn = tool_map.get(tool_name)

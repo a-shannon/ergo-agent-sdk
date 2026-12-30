@@ -99,6 +99,9 @@ def test_spectrum_contract_accessor_refuses_and_bad_constants_are_absent():
         dex._get_swap_contract_ergo_tree("ERG", "SigUSD")
     for name in ("BANK_ADDRESS", "BANK_NFT_ID"):
         assert not hasattr(SigmaUSD, name)
+    assert SigmaUSD.ORACLE_NFT_ID == (
+        "011d3364de07e5a26f0c4eef0852cddb387039a921b7154ef3cab22c6eda887f"
+    )
     assert not hasattr(RosenBridge, "ROSEN_BANK_ADDRESS")
 
 
@@ -125,3 +128,15 @@ def test_tool_lists_and_dispatch_do_not_offer_disabled_actions(monkeypatch):
 
     for name in disabled:
         assert "Unknown tool" in toolkit.execute_tool(name, {})
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_treasury_proposal_refuses_before_safety_or_submission(dry_run):
+    node = MagicMock()
+    wallet = MagicMock()
+    toolkit = ErgoToolkit(node, wallet, SafetyConfig(dry_run=dry_run))
+    with pytest.raises(RuntimeError, match="unavailable.*governance contract"):
+        toolkit.create_treasury_proposal("unlisted", "target", 9_999.0, "proposal")
+    assert "Unknown tool" in toolkit.execute_tool("create_treasury_proposal", {})
+    node.submit_transaction.assert_not_called()
+    wallet.sign_transaction.assert_not_called()
