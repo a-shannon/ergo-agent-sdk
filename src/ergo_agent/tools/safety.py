@@ -11,6 +11,12 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
+from ergo_agent.core.address import is_p2pk_address
+
+# Retain old protocol names as allowlist selectors for existing configurations.
+# Their transaction actions are disabled before any validation or network call.
+_PROTOCOL_NAMES = frozenset({"privacy_pool", "spectrum", "sigmausd", "rosen"})
+
 
 class SafetyViolation(Exception):
     """Raised when an agent action violates the configured safety rules."""
@@ -25,9 +31,10 @@ class SafetyConfig:
     Args:
         max_erg_per_tx:       Hard cap on ERG per single transaction
         max_erg_per_day:      Rolling 24h cap on total ERG spent
-        allowed_contracts:    Whitelist of allowed interaction targets.
-                              Use protocol names ("spectrum", "sigmausd", "rosen")
-                              or raw Ergo addresses.
+        allowed_contracts:    Allowed protocol names and exact receiver addresses.
+                              Protocol-only lists allow valid P2PK wallet addresses.
+                              Listing an address restricts wallet sends to listed addresses.
+                              An empty list leaves destinations unrestricted.
         rate_limit_per_hour:  Max number of state-changing actions per hour
         dry_run:              If True, build transactions but never submit them
     """
@@ -64,13 +71,19 @@ class SafetyConfig:
                 f"{daily_total:.4f} + {amount_erg:.4f} > {self.max_erg_per_day:.4f} ERG."
             )
 
-        # Contract whitelist
+        # Receiver and protocol allowlist
         if self.allowed_contracts:
             allowed = self.allowed_contracts
+            protocols = {item.casefold() for item in allowed} & _PROTOCOL_NAMES
+            only_protocols = all(item.casefold() in _PROTOCOL_NAMES for item in allowed)
             is_allowed = (
                 destination in allowed
-                or any(dest.lower() in destination.lower() for dest in allowed)
-                or destination.startswith("9")  # allow sending to any P2PK wallet address
+                or destination.casefold() in protocols
+                or (
+                    only_protocols
+                    and destination.startswith(("9", "3"))
+                    and is_p2pk_address(destination)
+                )
             )
             if not is_allowed:
                 raise SafetyViolation(
