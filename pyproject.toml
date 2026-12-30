@@ -68,6 +68,16 @@ Documentation = "https://ergo-agent-sdk.readthedocs.io"
 Repository = "https://github.com/ergoplatform/ergo-agent-sdk"
 Issues = "https://github.com/ergoplatform/ergo-agent-sdk/issues"
 
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src",
+    "tests/unit",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "pyproject.toml",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/ergo_agent"]
 
