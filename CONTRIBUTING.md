@@ -6,7 +6,7 @@ Thanks for your interest in contributing! This guide covers setup, testing, and 
 
 ```bash
 # Clone the repo
-git clone https://github.com/ergoplatform/ergo-agent-sdk.git
+git clone https://github.com/a-shannon/ergo-agent-sdk.git
 cd ergo-agent-sdk
 
 # Create a virtual environment

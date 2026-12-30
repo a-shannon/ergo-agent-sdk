@@ -63,10 +63,10 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ergoplatform/ergo-agent-sdk"
+Homepage = "https://github.com/a-shannon/ergo-agent-sdk"
 Documentation = "https://ergo-agent-sdk.readthedocs.io"
-Repository = "https://github.com/ergoplatform/ergo-agent-sdk"
-Issues = "https://github.com/ergoplatform/ergo-agent-sdk/issues"
+Repository = "https://github.com/a-shannon/ergo-agent-sdk"
+Issues = "https://github.com/a-shannon/ergo-agent-sdk/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ergo_agent"]
