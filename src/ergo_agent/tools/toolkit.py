@@ -107,7 +107,7 @@ class ErgoToolkit:
             }
         except Exception as e:
             # Fallback to DEX spot price
-            dex_price = self._dex.get_erg_price_in_sigusd()
+            dex_price = self._spectrum.get_erg_price_in_sigusd()
             return {
                 "erg_usd": round(dex_price, 4),
                 "source": "Spectrum DEX spot price",
@@ -133,7 +133,7 @@ class ErgoToolkit:
         Returns:
             dict with expected output, price impact, and fee info
         """
-        quote = self._dex.get_quote(token_in, token_out, amount_erg, amount_token)
+        quote = self._spectrum.get_quote(token_in, token_out, amount_erg, amount_token)
         return {
             "token_in": token_in,
             "token_in_amount": amount_erg or amount_token,
