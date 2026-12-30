@@ -10,8 +10,12 @@
 
 ## Install
 
+These examples use this repository's current source.
+
 ```bash
-pip install ergo-agent-sdk
+git clone https://github.com/a-shannon/ergo-agent-sdk.git
+cd ergo-agent-sdk
+pip install -e ".[ergo-lib]"
 ```
 
 ## 5-Line Quickstart
@@ -21,7 +25,7 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit
 
 node = ErgoNode()
-wallet = Wallet.read_only("9f4QF8jQSBiHrgqrCDuS3L62MY6MaBFW5UeqNqfEi1mCfmPFxVo")
+wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
 print(toolkit.get_erg_price())    # → {"erg_usd": 0.31, "source": "oracle_pool_v2"}

@@ -1,50 +1,46 @@
-import asyncio
+"""Preview a native token mint. Live submission requires an explicit switch."""
+
 import os
-import sys
 
-from ergo_agent.core.node import ErgoNode
-from ergo_agent.core.wallet import ErgoWallet
-from ergo_agent.tools.toolkit import ErgoToolkit
+from ergo_agent import ErgoNode, Wallet
+from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
-async def main():
-    if not os.getenv("ERGO_NODE_URL") or not os.getenv("ERGO_WALLET_MNEMONIC"):
-        print("Please set ERGO_NODE_URL and ERGO_WALLET_MNEMONIC environment variables.")
-        sys.exit(1)
-    node = ErgoNode(os.getenv("ERGO_NODE_URL"))
-    wallet = ErgoWallet(os.getenv("ERGO_WALLET_MNEMONIC"))
-    toolkit = ErgoToolkit(node=node, wallet=wallet)
 
-    print("Generating a test AgentCoin...")
-    
-    # We will do a dry-run first
-    toolkit._safety.dry_run = True
-    res = toolkit.mint_token(
+def main() -> None:
+    node_url = os.getenv("ERGO_NODE_URL")
+    wallet_address = os.getenv("ERGO_WALLET_ADDRESS")
+    api_key = os.getenv("ERGO_NODE_API_KEY")
+    if not node_url or not wallet_address:
+        raise SystemExit("Set ERGO_NODE_URL and ERGO_WALLET_ADDRESS before running this example.")
+
+    node = ErgoNode(node_url=node_url, api_key=api_key)
+    wallet = Wallet.from_node_wallet(wallet_address)
+    safety = SafetyConfig(allowed_contracts=[wallet.address], dry_run=True)
+    toolkit = ErgoToolkit(node=node, wallet=wallet, safety=safety)
+
+    preview = toolkit.mint_token(
         name="AgentCoin",
-        description="A test utility token minted by the Ergo Agent Framework.",
-        amount=1000000,
+        description="Example native token",
+        amount=1_000_000,
         decimals=4,
     )
-    print("Dry run result:", res)
-    
-    # Since we are live, we can execute the actual mint, assuming sufficient ERG for box minimum!
-    # Ensure you are on testnet or use real ERG.
-    print("\nExecuting live mint...")
-    toolkit._safety.dry_run = False
-    
-    try:
-        live_res = toolkit.mint_token(
-            name="AgentPyCoin",
-            description="Agent Framework Minting Test",
-            amount=100_000,
-            decimals=0,
-        )
-        print("Live run result:", live_res)
-        print("\nToken minted successfully!")
-        print(f"Token ID: {live_res.get('token_id')}")
-        print(f"Transaction ID: {live_res.get('tx_id')}")
-        print(f"View transaction: https://testnet.ergoplatform.com/en/transactions/{live_res.get('tx_id')}")
-    except Exception as e:
-        print(f"Failed to mint token: {e}")
+    print("Preview:", preview)
+
+    if os.getenv("ERGO_LIVE_MINT") != "1":
+        print("Live mint skipped. Set ERGO_LIVE_MINT=1 to submit intentionally.")
+        return
+    if not api_key:
+        raise SystemExit("Set ERGO_NODE_API_KEY before enabling a live mint.")
+
+    safety.dry_run = False
+    result = toolkit.mint_token(
+        name="AgentCoin",
+        description="Example native token",
+        amount=1_000_000,
+        decimals=4,
+    )
+    print("Submitted:", result)
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

@@ -77,8 +77,13 @@ Ergo is the only blockchain with **storage rent** — boxes that are not touched
 
 ## Quickstart
 
+These examples use this repository's current source. Install from this checkout,
+including the address and signing dependency:
+
 ```bash
-pip install ergo-agent-sdk
+git clone https://github.com/a-shannon/ergo-agent-sdk.git
+cd ergo-agent-sdk
+pip install -e ".[ergo-lib]"
 ```
 
 ### Read-only (no wallet needed)
@@ -88,7 +93,7 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
 node = ErgoNode()
-wallet = Wallet.read_only("9f...")  # any address to monitor
+wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
 # Check address balance
@@ -108,7 +113,7 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
 node = ErgoNode(node_url="http://your-node:9053", api_key="your-key")
-wallet = Wallet.from_node_wallet("9f...")
+wallet = Wallet.from_node_wallet("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")  # use your unlocked node wallet address
 
 toolkit = ErgoToolkit(
     node=node,
@@ -116,7 +121,7 @@ toolkit = ErgoToolkit(
     safety=SafetyConfig(
         max_erg_per_tx=5.0,
         max_erg_per_day=50.0,
-        allowed_contracts=["privacy_pool"],
+        allowed_contracts=["privacy_pool", wallet.address],
         rate_limit_per_hour=20,
     )
 )
@@ -135,7 +140,11 @@ tools = toolkit.to_openai_tools()
 
 # Anthropic tool use
 tools = toolkit.to_anthropic_tools()
+```
 
+For LangChain tools, install `pip install -e ".[ergo-lib,langchain]"` first:
+
+```python
 # LangChain
 lc_tools = toolkit.to_langchain_tools()
 ```
