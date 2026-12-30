@@ -33,7 +33,7 @@ class SafetyConfig:
     """
     max_erg_per_tx: float = 10.0
     max_erg_per_day: float = 50.0
-    allowed_contracts: list[str] = field(default_factory=lambda: ["spectrum", "sigmausd", "rosen", "privacy_pool"])
+    allowed_contracts: list[str] = field(default_factory=lambda: ["privacy_pool"])
     rate_limit_per_hour: int = 20
     dry_run: bool = False
     min_withdrawal_delay_blocks: int = 100  # [FIX 3.1] Recommended delay between deposit and withdrawal

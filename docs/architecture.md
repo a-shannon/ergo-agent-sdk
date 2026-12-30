@@ -35,9 +35,9 @@ Protocol-specific adapters built on top of core.
 | Class | Purpose |
 |---|---|
 | `OracleReader` | Reads ERG/USD price from Oracle Pool v2 |
-| `SpectrumDEX` | Markets, swap quotes, and order construction for Spectrum Finance |
-| `SigmaUSD` | Mint and redeem SigUSD/SigRSV via the AgeUSD bank contract |
-| `RosenBridge` | Cross-chain asset bridging out of Ergo |
+| `SpectrumDEX` | Markets and swap quotes; order construction is unavailable |
+| `SigmaUSD` | Bank state; mint and redeem are unavailable |
+| `RosenBridge` | Bridge status; lock construction is unavailable |
 | `PrivacyPoolClient` | Ring-signature privacy pools: deposit, withdraw, health monitoring |
 | `ErgoTreasury` | DAO proposal creation, voting, and execution |
 
@@ -47,7 +47,7 @@ The AI-facing interface. Wraps everything into LLM-compatible tool calls.
 
 | Class | Purpose |
 |---|---|
-| `ErgoToolkit` | Main entry point — 15 tools, JSON output, `execute_tool()` dispatch |
+| `ErgoToolkit` | Main entry point, tool schemas and `execute_tool()` dispatch |
 | `SafetyConfig` | Per-tx limits, daily caps, rate limiting, contract whitelist, privacy timing guards |
 | `to_openai_tools()` | OpenAI function-calling schema |
 | `to_anthropic_tools()` | Anthropic tool use schema |
@@ -112,7 +112,7 @@ sequenceDiagram
     participant Builder as TransactionBuilder
     participant Node as ErgoNode
 
-    Agent->>Toolkit: send_erg(to="9f...", amount=1.5)
+    Agent->>Toolkit: send_funds(to=wallet.address, amount_erg=1.5)
     Toolkit->>Toolkit: SafetyConfig.validate()
     Toolkit->>Node: get_unspent_boxes(address)
     Node-->>Toolkit: [Box, Box, Box, ...]
@@ -124,7 +124,7 @@ sequenceDiagram
     Node-->>Agent: tx_id
 ```
 
-The agent never sees UTXOs, box IDs, or ErgoTrees. It just calls `send_erg()` and gets back a transaction ID.
+`ErgoToolkit.send_funds()` selects inputs and returns a transaction ID after submission.
 
 ---
 
@@ -132,7 +132,7 @@ The agent never sees UTXOs, box IDs, or ErgoTrees. It just calls `send_erg()` an
 
 ```mermaid
 graph LR
-    A["Agent calls<br/>send_erg()"] --> B{"SafetyConfig"}
+    A["Agent calls<br/>send_funds()"] --> B{"SafetyConfig"}
     B -->|"✅ passes"| C["Execute"]
     B -->|"❌ per-tx limit"| D["SafetyViolation"]
     B -->|"❌ daily limit"| D
@@ -140,14 +140,16 @@ graph LR
     B -->|"❌ contract not whitelisted"| D
 ```
 
-Every state-changing action passes through `SafetyConfig` before execution. The safety layer is **not optional** — even if you don't configure it, sensible defaults apply.
+`ErgoToolkit` checks `send_funds` and `mint_token` through `SafetyConfig` before signing. Direct `TransactionBuilder` calls do not use `SafetyConfig`.
 
 | Guard | Default | Purpose |
 |---|---|---|
-| `max_erg_per_tx` | 100 ERG | Prevent single catastrophic transaction |
-| `max_erg_per_day` | 1000 ERG | Rolling 24h spending cap |
-| `rate_limit_per_hour` | 60 | Prevent runaway loops |
-| `allowed_contracts` | `[]` (any) | Whitelist protocols the agent can interact with |
-| `dry_run` | `False` | Log but don't execute (for testing) |
+| `max_erg_per_tx` | 10 ERG | Limit ERG sent in one toolkit action |
+| `max_erg_per_day` | 50 ERG | Limit recorded ERG sent in 24 hours |
+| `rate_limit_per_hour` | 20 | Limit toolkit actions per hour |
+| `allowed_contracts` | `["privacy_pool"]` | Permit valid P2PK receivers; exact addresses restrict sends |
+| `dry_run` | `False` | Return a preview without signing or submitting |
 | `min_withdrawal_delay_blocks` | 100 | Recommended blocks between deposit and withdrawal |
 | `min_pool_ring_size` | 4 | Minimum ring size for withdrawal safety |
+
+The ERG limits do not count the 0.0011 ERG miner fee or tokens.

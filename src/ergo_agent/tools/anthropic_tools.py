@@ -61,19 +61,6 @@ def build_anthropic_tools(toolkit: ErgoToolkit) -> list[dict[str, Any]]:
             },
         },
         {
-            "name": "swap_erg_for_token",
-            "description": "Swap ERG for a token on Spectrum DEX. Check quote first.",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "token_out": {"type": "string", "description": "Token to receive"},
-                    "amount_erg": {"type": "number", "description": "ERG to spend"},
-                    "max_slippage_pct": {"type": "number", "description": "Max price impact % (default 1.0)"},
-                },
-                "required": ["token_out", "amount_erg"],
-            },
-        },
-        {
             "name": "get_mempool_status",
             "description": "Check pending (unconfirmed) transactions from this wallet.",
             "input_schema": {"type": "object", "properties": {}},

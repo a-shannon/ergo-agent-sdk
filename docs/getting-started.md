@@ -66,7 +66,7 @@ print(price)
 
 ## Mode 2: Node Wallet (transactions enabled)
 
-For sending ERG, swapping tokens, and signing transactions.
+For sending ERG and signing native transactions. Swap execution is unavailable.
 
 ```python
 from ergo_agent import ErgoNode, Wallet
@@ -87,7 +87,7 @@ toolkit = ErgoToolkit(
 )
 
 # Send ERG (passes through safety checks)
-result = toolkit.send_erg(to="9f...", amount_erg=1.5)
+result = toolkit.send_funds(to=wallet.address, amount_erg=1.5)
 ```
 
 !!! warning "Node required"

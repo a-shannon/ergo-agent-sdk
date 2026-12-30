@@ -128,17 +128,11 @@ from ergo_agent.tools.toolkit import ErgoToolkit
 
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
-# Deposit — auto-generates and returns the secret key
-result = toolkit.deposit_to_privacy_pool(pool_id="...", denomination=100)
-secret_key = result["secret_key"]  # Save this!
-
-# Withdraw — pass the secret key, everything else is computed internally
-result = toolkit.withdraw_from_privacy_pool(
-    pool_id="...",
-    recipient_address="9h...",
-    secret_key=secret_key,
-)
+# Read a pool box status
+status = toolkit.privacy_pool_get_status(pool_box_id="pool-box-id")
 ```
+
+`privacy_pool_deposit` and `privacy_pool_withdraw` return local intent or proof data; these toolkit methods do not submit a transaction.
 
 ## 6. API Bridge (Relayer)
 
