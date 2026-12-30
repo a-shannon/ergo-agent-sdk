@@ -147,13 +147,14 @@ class Wallet:
                 box_id = inp["boxId"]
                 # Fetch box from local node first (mempool-aware), then explorer
                 box_json = None
-                for endpoint in [
-                    f"{node.node_url}/utxo/withPool/byId/{box_id}",
-                    f"{node.node_url}/utxo/byId/{box_id}",
-                    f"{node.explorer_url}/api/v1/boxes/{box_id}",
-                ]:
+                box_endpoints: list[tuple[str, dict[str, str]]] = [
+                    (f"{node.node_url}/utxo/withPool/byId/{box_id}", node._node_headers()),
+                    (f"{node.node_url}/utxo/byId/{box_id}", node._node_headers()),
+                    (f"{node.explorer_url}/api/v1/boxes/{box_id}", {}),
+                ]
+                for endpoint, request_headers in box_endpoints:
                     try:
-                        r = node._client.get(endpoint)
+                        r = node._client.get(endpoint, headers=request_headers)
                         if r.status_code == 200:
                             box_json = r.json()
                             break
@@ -180,8 +181,7 @@ class Wallet:
                 payload["secrets"] = secrets
 
             headers = {"Content-Type": "application/json"}
-            if hasattr(node, '_api_key') and node._api_key:
-                headers["api_key"] = node._api_key
+            headers.update(node._node_headers())
 
             response = node._client.post(
                 f"{node.node_url}/wallet/transaction/sign",
@@ -196,6 +196,7 @@ class Wallet:
             response = node._client.post(
                 f"{node.node_url}/wallet/transaction/sign",
                 json={"tx": unsigned_tx},
+                headers=node._node_headers(),
             )
             if response.status_code != 200:
                 raise WalletError(f"Node signing failed: {response.text}") from None
