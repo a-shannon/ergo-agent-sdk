@@ -4,14 +4,14 @@
 
 ---
 
-## What is ergo-agent?
+## What is ergo-agent-sdk?
 
-**ergo-agent** is an open-source Python SDK that lets AI agents (Claude, GPT-4, LangChain, CrewAI) autonomously read wallet balances, fetch live prices, and swap tokens on Spectrum DEX — with built-in safety guardrails so the agent can't drain a wallet.
+**ergo-agent-sdk** reads wallet balances and prices, builds native transactions, and offers agent tool schemas. Spectrum execution, SigmaUSD mint and redeem, and Rosen bridging are unavailable in 0.3.1.
 
 ## Install
 
 ```bash
-pip install ergo-agent
+pip install "ergo-agent-sdk==0.3.1"
 ```
 
 ## 5-Line Quickstart
@@ -21,7 +21,7 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit
 
 node = ErgoNode()
-wallet = Wallet.read_only("9f4QF8jQSBiHrgqrCDuS3L62MY6MaBFW5UeqNqfEi1mCfmPFxVo")
+wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
 print(toolkit.get_erg_price())    # → {"erg_usd": 0.31, "source": "oracle_pool_v2"}
@@ -35,7 +35,7 @@ That's it. No node required, no wallet keys, no setup. The public Explorer API i
 | Feature | Description |
 |---|---|
 | 🔍 **Read-only queries** | Balance, price, mempool — no keys needed |
-| 💱 **DEX integration** | Swap quotes and orders on Spectrum Finance |
+| 💱 **DEX data** | Read-only Spectrum swap quotes |
 | 📊 **Oracle prices** | Live ERG/USD from Oracle Pool v2 |
 | 🔧 **LLM-ready** | OpenAI, Anthropic, and LangChain tool schemas |
 | 🛡️ **Safety layer** | Per-tx limits, daily caps, rate limiting, contract whitelist |

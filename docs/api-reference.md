@@ -96,7 +96,6 @@ Complete reference for all public classes and methods.
         - get_pools
         - get_erg_price_in_sigusd
         - get_quote
-        - build_swap_order
         - close
 
 ---
@@ -114,8 +113,8 @@ Complete reference for all public classes and methods.
         - get_swap_quote
         - get_mempool_status
         - get_safety_status
-        - send_erg
-        - swap_erg_for_token
+        - send_funds
+        - mint_token
         - execute_tool
         - to_openai_tools
         - to_anthropic_tools

@@ -34,7 +34,7 @@ Protocol-specific adapters built on top of core.
 | Class | Purpose |
 |---|---|
 | `OracleReader` | Reads ERG/USD price from Oracle Pool v2 |
-| `SpectrumDEX` | Markets, swap quotes, and order construction for Spectrum Finance |
+| `SpectrumDEX` | Markets and swap quotes; order construction is unavailable |
 
 ### Tools Layer (`ergo_agent.tools`)
 
@@ -97,7 +97,7 @@ sequenceDiagram
     participant Builder as TransactionBuilder
     participant Node as ErgoNode
 
-    Agent->>Toolkit: send_erg(to="9f...", amount=1.5)
+    Agent->>Toolkit: send_funds(to=wallet.address, amount_erg=1.5)
     Toolkit->>Toolkit: SafetyConfig.validate()
     Toolkit->>Node: get_unspent_boxes(address)
     Node-->>Toolkit: [Box, Box, Box, ...]
@@ -109,7 +109,7 @@ sequenceDiagram
     Node-->>Agent: tx_id
 ```
 
-The agent never sees UTXOs, box IDs, or ErgoTrees. It just calls `send_erg()` and gets back a transaction ID.
+`ErgoToolkit.send_funds()` selects inputs and returns a transaction ID after submission.
 
 ---
 
@@ -117,7 +117,7 @@ The agent never sees UTXOs, box IDs, or ErgoTrees. It just calls `send_erg()` an
 
 ```mermaid
 graph LR
-    A["Agent calls<br/>send_erg()"] --> B{"SafetyConfig"}
+    A["Agent calls<br/>send_funds()"] --> B{"SafetyConfig"}
     B -->|"✅ passes"| C["Execute"]
     B -->|"❌ per-tx limit"| D["SafetyViolation"]
     B -->|"❌ daily limit"| D
@@ -125,12 +125,14 @@ graph LR
     B -->|"❌ contract not whitelisted"| D
 ```
 
-Every state-changing action passes through `SafetyConfig` before execution. The safety layer is **not optional** — even if you don't configure it, sensible defaults apply.
+`ErgoToolkit` checks `send_funds` and `mint_token` through `SafetyConfig` before signing. Direct `TransactionBuilder` calls do not use `SafetyConfig`.
 
 | Guard | Default | Purpose |
 |---|---|---|
-| `max_erg_per_tx` | 100 ERG | Prevent single catastrophic transaction |
-| `max_erg_per_day` | 1000 ERG | Rolling 24h spending cap |
-| `rate_limit_per_hour` | 60 | Prevent runaway loops |
-| `allowed_contracts` | `[]` (any) | Whitelist protocols the agent can interact with |
-| `dry_run` | `False` | Log but don't execute (for testing) |
+| `max_erg_per_tx` | 10 ERG | Limit ERG sent in one toolkit action |
+| `max_erg_per_day` | 50 ERG | Limit recorded ERG sent in 24 hours |
+| `rate_limit_per_hour` | 20 | Limit toolkit actions per hour |
+| `allowed_contracts` | `["wallet"]` | Permit valid P2PK receivers; exact addresses restrict sends |
+| `dry_run` | `False` | Return a preview without signing or submitting |
+
+The ERG limits do not count the 0.0011 ERG miner fee or tokens.

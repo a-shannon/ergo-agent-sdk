@@ -7,7 +7,7 @@ This guide gets you from zero to your first Ergo query in under 2 minutes.
 ## Installation
 
 ```bash
-pip install ergo-agent
+pip install "ergo-agent-sdk==0.3.1"
 ```
 
 For LLM framework integration, install the extras you need:
@@ -15,25 +15,25 @@ For LLM framework integration, install the extras you need:
 === "OpenAI"
 
     ```bash
-    pip install ergo-agent[openai]
+    pip install "ergo-agent-sdk[openai]==0.3.1"
     ```
 
 === "Anthropic"
 
     ```bash
-    pip install ergo-agent[anthropic]
+    pip install "ergo-agent-sdk[anthropic]==0.3.1"
     ```
 
 === "LangChain"
 
     ```bash
-    pip install ergo-agent[langchain]
+    pip install "ergo-agent-sdk[langchain]==0.3.1"
     ```
 
 === "All"
 
     ```bash
-    pip install ergo-agent[all]
+    pip install "ergo-agent-sdk[all]==0.3.1"
     ```
 
 ---
@@ -47,7 +47,7 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit
 
 node = ErgoNode()  # uses public API — no node required
-wallet = Wallet.read_only("9f4QF8jQSBiHrgqrCDuS3L62MY6MaBFW5UeqNqfEi1mCfmPFxVo")
+wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
 # Check balance
@@ -66,7 +66,7 @@ print(price)
 
 ## Mode 2: Node Wallet (transactions enabled)
 
-For sending ERG, swapping tokens, and signing transactions.
+For sending ERG and signing native transactions. Swap execution is unavailable.
 
 ```python
 from ergo_agent import ErgoNode, Wallet
@@ -74,7 +74,7 @@ from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
 # Connect to your own Ergo node
 node = ErgoNode(node_url="http://localhost:9053", api_key="your-api-key")
-wallet = Wallet.from_node_wallet("9f...")
+wallet = Wallet.from_node_wallet("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")  # replace with your own node wallet address
 
 toolkit = ErgoToolkit(
     node=node,
@@ -82,16 +82,19 @@ toolkit = ErgoToolkit(
     safety=SafetyConfig(
         max_erg_per_tx=5.0,       # hard cap per transaction
         max_erg_per_day=50.0,     # rolling 24h limit
+        allowed_contracts=["wallet", wallet.address],
         rate_limit_per_hour=20,   # max 20 actions/hour
     ),
 )
 
 # Send ERG (passes through safety checks)
-result = toolkit.send_erg(to="9f...", amount_erg=1.5)
+result = toolkit.send_funds(to=wallet.address, amount_erg=1.5)
 ```
 
 !!! warning "Node required"
     Transaction signing requires connecting to an Ergo node with the wallet API unlocked. See the [Ergo node setup guide](https://docs.ergoplatform.com/node/install/) for instructions.
+
+Safety limits count ERG only; token amounts are not capped. Token minting pays to the wallet itself, so an explicit receiver list must contain `wallet.address`.
 
 ---
 
@@ -106,7 +109,7 @@ Connect any LLM to the Ergo blockchain with tool/function calling.
     from ergo_agent.tools import ErgoToolkit
 
     node = ErgoNode()
-    wallet = Wallet.read_only("9f...")
+    wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
     toolkit = ErgoToolkit(node=node, wallet=wallet)
 
     # Generate OpenAI function-calling tool definitions

@@ -3,7 +3,7 @@
 This tutorial walks you through building a simple Ergo agent that can check balances, read oracle prices, and get swap quotes. Each step builds on the previous one.
 
 **Time:** ~10 minutes  
-**Prerequisites:** Python 3.10+, `pip install ergo-agent`
+**Prerequisites:** Python 3.10+, `pip install "ergo-agent-sdk==0.3.1"`
 
 ---
 
@@ -30,7 +30,7 @@ That's it — you're connected. The SDK uses the public Explorer API by default,
 ```python
 from ergo_agent import Wallet
 
-wallet = Wallet.read_only("9f4QF8jQSBiHrgqrCDuS3L62MY6MaBFW5UeqNqfEi1mCfmPFxVo")
+wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 balance = node.get_balance(wallet.address)
 
 print(f"Address: {wallet.address[:12]}...")
@@ -40,7 +40,7 @@ for token in balance.tokens:
 ```
 
 ```
-Address: 9f4QF8jQSBiH...
+Address: 9iPgSVU3yrRn...
 ERG:     1.2345
   SigUSD: 50.00
 ```
@@ -109,7 +109,7 @@ print(toolkit.get_swap_quote(token_in="ERG", token_out="SigUSD", amount_erg=1.0)
 print(toolkit.get_safety_status())
 ```
 
-Every method returns a JSON string that an LLM can parse and reason about.
+Direct toolkit methods return dictionaries. `execute_tool()` returns a JSON string for an LLM tool call.
 
 ---
 
