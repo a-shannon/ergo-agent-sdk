@@ -98,6 +98,13 @@ result = toolkit.send_funds(to=wallet.address, amount_erg=1.5)
 !!! warning "Node required"
     Transaction signing requires connecting to an Ergo node with the wallet API unlocked. See the [Ergo node setup guide](https://docs.ergoplatform.com/node/install/) for instructions.
 
+With the default protocol-only `allowed_contracts` list, valid P2PK wallet
+addresses are allowed. Add receiver addresses to restrict wallet sends to those
+exact addresses. P2S and P2SH contract addresses require exact listing. An
+empty list leaves destinations unrestricted.
+Token minting pays to the wallet itself, so an explicit receiver list must include the wallet's address.
+The amount limits count ERG only: the amounts of tokens are not limited.
+
 ---
 
 ## Mode 3: LLM Agent Integration

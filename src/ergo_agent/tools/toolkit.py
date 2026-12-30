@@ -29,6 +29,7 @@ import json
 import logging
 from typing import Any
 
+from ergo_agent.core.address import is_mainnet_address, validate_address
 from ergo_agent.core.node import ErgoNode
 from ergo_agent.core.wallet import Wallet
 from ergo_agent.defi.oracle import OracleReader
@@ -200,6 +201,9 @@ class ErgoToolkit:
         tokens = tokens or {}
         self._safety.validate_rate_limit()
         self._safety.validate_send(amount_erg, to)
+        validate_address(to)
+        if is_mainnet_address(to) != is_mainnet_address(self._wallet.address):
+            raise SafetyViolation("Recipient and wallet addresses use different networks.")
 
         if self._safety.dry_run:
             logger.info(f"[DRY RUN] Would send {amount_erg} ERG and {len(tokens)} tokens to {to}")

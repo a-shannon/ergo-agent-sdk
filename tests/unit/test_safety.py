@@ -16,7 +16,7 @@ def test_per_tx_limit():
 
 def test_per_tx_passes_below_limit():
     cfg = SafetyConfig(max_erg_per_tx=10.0)
-    cfg.validate_send(amount_erg=5.0, destination="9fXWbP...")  # should not raise
+    cfg.validate_send(amount_erg=5.0, destination="9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")  # should not raise
 
 
 def test_daily_limit():
@@ -30,24 +30,24 @@ def test_daily_limit():
 def test_daily_limit_passes_within_budget():
     cfg = SafetyConfig(max_erg_per_tx=100.0, max_erg_per_day=20.0)
     cfg.record_action(erg_spent=5.0)
-    cfg.validate_send(amount_erg=10.0, destination="9fXWbP...")  # 15 total — ok
+    cfg.validate_send(amount_erg=10.0, destination="9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")  # 15 total, ok
 
 
 def test_contract_whitelist_blocks():
-    cfg = SafetyConfig(allowed_contracts=["spectrum"])
+    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
     with pytest.raises(SafetyViolation, match="not in the allowed"):
         cfg.validate_send(amount_erg=1.0, destination="some_unknown_contract")
 
 
 def test_contract_whitelist_allows_p2pk():
-    cfg = SafetyConfig(allowed_contracts=["spectrum"])
-    # P2PK addresses starting with "9" are always allowed (sending to a person's wallet)
-    cfg.validate_send(amount_erg=1.0, destination="9fXWbPxxxExampleAddress")
+    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
+    # Valid P2PK wallet addresses remain allowed with a protocol-only list.
+    cfg.validate_send(amount_erg=1.0, destination="9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 
 
 def test_contract_whitelist_allows_named_protocol():
-    cfg = SafetyConfig(allowed_contracts=["spectrum", "sigmausd"])
-    cfg.validate_send(amount_erg=1.0, destination="spectrum")
+    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
+    cfg.validate_send(amount_erg=1.0, destination="privacy_pool")
 
 
 def test_rate_limit():
