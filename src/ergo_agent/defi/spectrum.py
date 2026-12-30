@@ -303,6 +303,9 @@ class SpectrumDEX:
             dict with 'ergo_tree', 'value_nanoerg', 'tokens', 'registers'
             ready for TransactionBuilder.add_output_raw()
         """
+        raise RuntimeError(
+            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated."
+        )
         from ergo_agent.core.address import address_to_ergo_tree
 
         # Get quote for the swap
@@ -358,6 +361,9 @@ class SpectrumDEX:
         - N2T: native ERG to token swaps
         - T2T: token to token swaps
         """
+        raise RuntimeError(
+            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated."
+        )
         # Spectrum N2T (ERG -> Token) swap contract ErgoTree
         # This is a well-known, audited contract on Ergo mainnet
         # Source: https://github.com/spectrum-finance/ergo-dex

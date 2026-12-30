@@ -55,6 +55,9 @@ class SigmaUSD:
         Returns:
             Dict: Unsigned transaction dict ready for signing.
         """
+        raise RuntimeError(
+            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone."
+        )
         state = self.get_bank_state()
         
         # Check reserve ratio (Minting SigUSD is blocked if ratio < 400%)
@@ -89,6 +92,9 @@ class SigmaUSD:
         """
         Build an unsigned transaction to mint SigRSV (Reserve coins).
         """
+        raise RuntimeError(
+            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone."
+        )
         state = self.get_bank_state()
         
         # Check reserve ratio (Minting SigRSV is blocked if ratio > 800%)
@@ -116,6 +122,9 @@ class SigmaUSD:
         """
         Build an unsigned transaction to redeem SigUSD for ERG.
         """
+        raise RuntimeError(
+            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone."
+        )
         state = self.get_bank_state()
         
         base_value = amount_sigusd * state["sigusd_price_nanoerg"]
@@ -138,6 +147,9 @@ class SigmaUSD:
         """
         Build an unsigned transaction to redeem SigRSV for ERG.
         """
+        raise RuntimeError(
+            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone."
+        )
         state = self.get_bank_state()
         
         ratio = state["reserve_ratio_percent"]

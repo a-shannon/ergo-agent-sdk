@@ -59,21 +59,6 @@ def build_langchain_tools(toolkit: ErgoToolkit) -> list[Any]:
         return json.dumps(toolkit.send_funds(to=to, amount_erg=amount_erg, tokens=tokens))
 
     @lc_tool
-    def swap_erg_for_token(token_out: str, amount_erg: float, max_slippage_pct: float = 1.0) -> str:
-        """
-        Swap ERG for a token on Spectrum DEX.
-        token_out: token to receive (e.g. 'SigUSD')
-        amount_erg: ERG to spend
-        max_slippage_pct: maximum price impact in percent (default 1.0)
-        """
-        import json
-        return json.dumps(toolkit.swap_erg_for_token(
-            token_out=token_out,
-            amount_erg=amount_erg,
-            max_slippage_pct=max_slippage_pct,
-        ))
-
-    @lc_tool
     def get_mempool_status() -> str:
         """Check for pending (unconfirmed) transactions from this wallet."""
         import json
@@ -116,7 +101,6 @@ def build_langchain_tools(toolkit: ErgoToolkit) -> list[Any]:
         get_erg_price,
         get_swap_quote,
         send_funds,
-        swap_erg_for_token,
         get_mempool_status,
         get_safety_status,
         get_sigmausd_state,

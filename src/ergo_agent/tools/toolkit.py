@@ -234,6 +234,9 @@ class ErgoToolkit:
         Returns:
             dict with quote info and tx_id (or dry_run confirmation)
         """
+        raise RuntimeError(
+            "Spectrum swaps are unavailable: the bundled order script is truncated."
+        )
         self._safety.validate_rate_limit()
         self._safety.validate_send(amount_erg, "spectrum")
 
@@ -405,6 +408,9 @@ class ErgoToolkit:
         """
         Bridge ERG or tokens to another blockchain via Rosen Bridge.
         """
+        raise RuntimeError(
+            "Rosen bridging is unavailable: the receiver address and lock registers are invalid."
+        )
         tokens = tokens or {}
         
         # Verify sending limits to the bridge contract
@@ -436,6 +442,9 @@ class ErgoToolkit:
         """
         Mint SigUSD using ERG from the wallet.
         """
+        raise RuntimeError(
+            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone."
+        )
         self._safety.validate_rate_limit()
         state = self._sigmausd.get_bank_state()
         cost_erg = (amount_sigusd * state["sigusd_price_nanoerg"] * 1.02) / 1e9
@@ -454,6 +463,9 @@ class ErgoToolkit:
         """
         Redeem SigUSD for ERG.
         """
+        raise RuntimeError(
+            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone."
+        )
         self._safety.validate_rate_limit()
         if self._safety.dry_run:
              return {"status": "dry_run", "would_redeem": amount_sigusd}
@@ -467,6 +479,9 @@ class ErgoToolkit:
         """
         Mint SigRSV (Reserve coin) using ERG from the wallet.
         """
+        raise RuntimeError(
+            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone."
+        )
         self._safety.validate_rate_limit()
         state = self._sigmausd.get_bank_state()
         cost_erg = (amount_sigrsv * state["sigrsv_price_nanoerg"] * 1.02) / 1e9
@@ -485,6 +500,9 @@ class ErgoToolkit:
         """
         Redeem SigRSV (Reserve coin) for ERG.
         """
+        raise RuntimeError(
+            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone."
+        )
         self._safety.validate_rate_limit()
         if self._safety.dry_run:
              return {"status": "dry_run", "would_redeem": amount_sigrsv}
@@ -560,16 +578,10 @@ class ErgoToolkit:
             "get_sigmausd_state": lambda _: self.get_sigmausd_state(),
             "get_rosen_bridge_status": lambda _: self.get_rosen_bridge_status(),
             "send_funds": lambda i: self.send_funds(**i),
-            "swap_erg_for_token": lambda i: self.swap_erg_for_token(**i),
             "mint_token": lambda i: self.mint_token(**i),
             "get_cash_pools": lambda i: self.get_cash_pools(**i),
             "deposit_cash_to_pool": lambda i: self.deposit_cash_to_pool(**i),
             "withdraw_cash_privately": lambda i: self.withdraw_cash_privately(**i),
-            "mint_sigusd": lambda i: self.mint_sigusd(**i),
-            "redeem_sigusd": lambda i: self.redeem_sigusd(**i),
-            "mint_sigmrsv": lambda i: self.mint_sigmrsv(**i),
-            "redeem_sigmrsv": lambda i: self.redeem_sigmrsv(**i),
-            "bridge_assets": lambda i: self.bridge_assets(**i),
             "create_treasury_proposal": lambda i: self.create_treasury_proposal(**i),
         }
 

@@ -51,6 +51,9 @@ class RosenBridge:
             tokens: Dictionary of Ergo native tokens to send
             wallet: User's Wallet instance
         """
+        raise RuntimeError(
+            "Rosen bridging is unavailable: the receiver address is invalid and R4/R5 do not encode a Rosen lock."
+        )
         if to_chain not in ["Cardano", "Bitcoin", "Ethereum", "Binance"]:
             raise Exception(f"Unsupported destination chain: {to_chain}")
             
