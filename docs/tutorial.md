@@ -147,7 +147,7 @@ for tool_call in response.choices[0].message.tool_calls or []:
 
 ## Full Working Example
 
-See [`examples/04_openai_agent.py`](https://github.com/ergoplatform/ergo-agent-sdk/blob/main/examples/04_openai_agent.py) for the complete, runnable version.
+See [`examples/04_openai_agent.py`](https://github.com/a-shannon/ergo-agent-sdk/blob/main/examples/04_openai_agent.py) for the complete, runnable version.
 
 ---
 
