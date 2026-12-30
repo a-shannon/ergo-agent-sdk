@@ -8,13 +8,35 @@ Network types:
   - 0x01 = mainnet P2PK
   - 0x02 = mainnet P2SH
   - 0x03 = mainnet P2S
-  - 0x10 = testnet P2PK
+  - 0x11 = testnet P2PK
   etc.
 
 Reference: https://docs.ergoplatform.com/dev/wallet/address/
 """
 
+import hashlib
+
 import ergo_lib_python.chain as ergo_chain
+
+_BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def _address_bytes(address: str) -> bytes:
+    """Decode an Ergo address and verify its four-byte checksum."""
+    if not isinstance(address, str) or not address:
+        raise ValueError("Address must be a nonempty string")
+    value = 0
+    for char in address:
+        value = value * 58 + _BASE58_ALPHABET.index(char)
+    leading_zeroes = len(address) - len(address.lstrip("1"))
+    body = value.to_bytes((value.bit_length() + 7) // 8, "big") if value else b""
+    decoded = b"\x00" * leading_zeroes + body
+    if len(decoded) < 5:
+        raise ValueError("Address is too short")
+    checksum = hashlib.blake2b(decoded[:-4], digest_size=32).digest()[:4]
+    if checksum != decoded[-4:]:
+        raise ValueError("Invalid address checksum")
+    return decoded
 
 
 class AddressError(Exception):
@@ -50,39 +72,27 @@ def is_valid_address(address: str) -> bool:
 def is_mainnet_address(address: str) -> bool:
     """Check if address is a mainnet address."""
     try:
-        addr = ergo_chain.Address(address)
-        # Attempt to re-encode it using the mainnet prefix. If it serializes
-        # back exactly to the original input string, it's a mainnet address.
-        return addr.to_str(ergo_chain.NetworkPrefix.Mainnet) == address
+        return _address_bytes(address)[0] >> 4 == 0
     except Exception:
         return False
 
 def is_p2pk_address(address: str) -> bool:
     """Check if address is a P2PK (pay-to-public-key) address."""
     try:
-        addr = ergo_chain.Address(address)
-        tree_hex = bytes(addr.ergo_tree()).hex()
-        return tree_hex.startswith("0008cd")
+        decoded = _address_bytes(address)
+        return len(decoded) == 38 and decoded[0] in (0x01, 0x11)
     except Exception:
         return False
 
 def get_address_type(address: str) -> str:
     """Return a human-readable address type."""
     try:
-        addr = ergo_chain.Address(address)
-
-        network = "mainnet" if is_mainnet_address(address) else "testnet"
-        tree_hex = bytes(addr.ergo_tree()).hex()
-
-        if tree_hex.startswith("0008cd"):
-            addr_type = "P2PK"
-        elif addr.to_str(ergo_chain.NetworkPrefix.Mainnet).startswith("8") or addr.to_str(ergo_chain.NetworkPrefix.Testnet).startswith("8"):
-            # Highly simplified inference for P2SH
-            addr_type = "P2SH"
-        else:
-            addr_type = "P2S"
-
-        return f"{network}-{addr_type}"
+        decoded = _address_bytes(address)
+        network = {0: "mainnet", 1: "testnet"}[decoded[0] >> 4]
+        kind = {1: "P2PK", 2: "P2SH", 3: "P2S"}[decoded[0] & 0x0F]
+        if kind == "P2PK" and len(decoded) != 38:
+            return "invalid"
+        return f"{network}-{kind}"
     except Exception:
         return "invalid"
 

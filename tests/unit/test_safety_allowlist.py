@@ -13,6 +13,7 @@ MAINNET_P2S = "fANwcV9KKuauNCwfsM1m33Vrqa8Ni2JiuBdyZJ5LJCqBLeXCcd45F2X"
 MAINNET_P2SH = "7PSxKq94ynbCvfpQZLQo4a8Dc5EEPAgmdsFR4Uj"
 TESTNET_P2S = "5AgXz2NXdiESoj2LjXeJdUiTqQRBdRmAvbL2YG6VQTtC7Szn9r9REHSU"
 TESTNET_P2SH = "qWtzD1kcxSaDdD8nfFZZ5t1QqXQTYcfBXgTvAAF"
+P2S_WITH_P2PK_TREE = "3uSPr3dDhtT6e8biJZDLMN22NyPDYp4mDwKxCdYN8AwDedicJFtHjwRW8"
 
 
 @pytest.mark.parametrize("address", [MAINNET_P2PK, TESTNET_P2PK])
@@ -94,3 +95,49 @@ def test_mint_requires_wallet_address_in_explicit_receiver_list():
         MagicMock(), wallet, SafetyConfig(allowed_contracts=[MAINNET_P2PK], dry_run=True)
     )
     assert permitted.mint_token("Example", "Test", 1, 0)["status"] == "dry_run"
+
+
+def test_default_selectors_do_not_name_disabled_protocols():
+    config = SafetyConfig()
+    assert config.allowed_contracts == ["wallet"]
+    assert not {"sigmausd", "rosen", "spectrum"} & set(config.allowed_contracts)
+
+
+def test_none_and_nonstring_receivers_fail_at_init_and_after_mutation():
+    for entries in (None, [None], [1], "wallet"):
+        with pytest.raises(SafetyViolation, match="allowed_contracts"):
+            SafetyConfig(allowed_contracts=entries)
+
+    config = SafetyConfig()
+    config.allowed_contracts = None
+    with pytest.raises(SafetyViolation, match="allowed_contracts"):
+        config.validate_send(1.0, MAINNET_P2PK)
+
+
+def test_mainnet_p2s_with_p2pk_script_needs_exact_listing():
+    from ergo_agent.core.address import get_address_type, is_p2pk_address
+
+    assert get_address_type(P2S_WITH_P2PK_TREE) == "mainnet-P2S"
+    assert not is_p2pk_address(P2S_WITH_P2PK_TREE)
+    with pytest.raises(SafetyViolation, match="not in the allowed"):
+        SafetyConfig().validate_send(1.0, P2S_WITH_P2PK_TREE)
+    SafetyConfig(allowed_contracts=[P2S_WITH_P2PK_TREE]).validate_send(
+        1.0, P2S_WITH_P2PK_TREE
+    )
+
+
+@pytest.mark.parametrize(
+    "wallet_address,receiver",
+    [(MAINNET_P2PK, TESTNET_P2PK), (TESTNET_P2PK, MAINNET_P2PK)],
+)
+def test_wallet_and_receiver_networks_must_match(wallet_address, receiver):
+    from ergo_agent.core.builder import TransactionBuilder, TransactionBuilderError
+    from ergo_agent.tools.toolkit import ErgoToolkit
+
+    wallet = MagicMock()
+    wallet.address = wallet_address
+    toolkit = ErgoToolkit(MagicMock(), wallet, SafetyConfig(dry_run=True))
+    with pytest.raises(SafetyViolation, match="different networks"):
+        toolkit.send_funds(receiver, 1.0)
+    with pytest.raises(TransactionBuilderError, match="different networks"):
+        TransactionBuilder(MagicMock(), wallet).send_funds(receiver, 1.0)

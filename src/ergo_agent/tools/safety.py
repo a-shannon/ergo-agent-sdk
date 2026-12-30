@@ -48,6 +48,19 @@ class SafetyConfig:
     _action_timestamps: deque = field(default_factory=deque, repr=False)
     _daily_spend_log: list[tuple[float, float]] = field(default_factory=list, repr=False)  # (timestamp, erg)
 
+    def __post_init__(self) -> None:
+        self._validate_allowed_contracts()
+
+    def _validate_allowed_contracts(self) -> None:
+        if self.allowed_contracts is None:
+            raise SafetyViolation(
+                "allowed_contracts cannot be None; pass [] explicitly to allow any destination."
+            )
+        if not isinstance(self.allowed_contracts, list) or not all(
+            isinstance(item, str) for item in self.allowed_contracts
+        ):
+            raise SafetyViolation("allowed_contracts must be a list of strings.")
+
     def validate_send(self, amount_erg: float, destination: str) -> None:
         """
         Validate a send action. Raises SafetyViolation if any limit is exceeded.
@@ -56,6 +69,7 @@ class SafetyConfig:
             amount_erg: amount to send in ERG
             destination: target address or protocol name
         """
+        self._validate_allowed_contracts()
         # Per-transaction cap
         if amount_erg > self.max_erg_per_tx:
             raise SafetyViolation(

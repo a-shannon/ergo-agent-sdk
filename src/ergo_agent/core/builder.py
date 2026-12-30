@@ -12,7 +12,7 @@ from typing import Any
 
 from ergo_lib_python.chain import Constant
 
-from ergo_agent.core.address import address_to_ergo_tree, validate_address
+from ergo_agent.core.address import address_to_ergo_tree, is_mainnet_address, validate_address
 from ergo_agent.core.models import NANOERG_PER_ERG, Box
 
 # Ergo minimum fee — 0.0011 ERG in nanoERG
@@ -78,6 +78,8 @@ class TransactionBuilder:
         if amount_erg <= 0:
             raise TransactionBuilderError("Amount must be positive.")
         validate_address(to)
+        if is_mainnet_address(to) != is_mainnet_address(self._wallet.address):
+            raise TransactionBuilderError("Recipient and wallet addresses use different networks.")
         self._outputs.append({
             "type": "send_funds",
             "address": to,
