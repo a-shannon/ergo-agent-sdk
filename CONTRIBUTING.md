@@ -6,7 +6,7 @@ Thanks for your interest in contributing! This guide covers setup, testing, and 
 
 ```bash
 # Clone the repo
-git clone https://github.com/ergoplatform/ergo-agent-sdk.git
+git clone https://github.com/a-shannon/ergo-agent-sdk.git
 cd ergo-agent-sdk
 
 # Create a virtual environment
@@ -58,4 +58,4 @@ mkdocs serve  # preview at http://localhost:8000
 
 ## Architecture
 
-See the [Architecture docs](https://ergo-agent.readthedocs.io/architecture/) for how the codebase is structured. Key rule: each layer only depends on the one below it (tools → defi → core).
+See the [Architecture docs](https://ergo-agent-sdk.readthedocs.io/architecture/) for how the codebase is structured. Key rule: each layer only depends on the one below it (tools to defi to core).

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ergo-agent-sdk"
-version = "0.3.0"
+version = "0.3.1"
 description = "Open-source Python SDK for AI agents to interact with the Ergo blockchain"
 readme = "README.md"
 license = { text = "MIT" }
@@ -57,10 +57,20 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ergoplatform/ergo-agent-sdk"
-Documentation = "https://ergo-agent.readthedocs.io"
-Repository = "https://github.com/ergoplatform/ergo-agent-sdk"
-Issues = "https://github.com/ergoplatform/ergo-agent-sdk/issues"
+Homepage = "https://github.com/a-shannon/ergo-agent-sdk"
+Documentation = "https://ergo-agent-sdk.readthedocs.io"
+Repository = "https://github.com/a-shannon/ergo-agent-sdk"
+Issues = "https://github.com/a-shannon/ergo-agent-sdk/issues"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src",
+    "tests/unit",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "pyproject.toml",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ergo_agent"]
