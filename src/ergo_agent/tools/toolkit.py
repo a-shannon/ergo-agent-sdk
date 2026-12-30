@@ -35,7 +35,6 @@ from ergo_agent.defi.oracle import OracleReader
 from ergo_agent.defi.spectrum import SpectrumDEX
 from ergo_agent.defi.sigmausd import SigmaUSD
 from ergo_agent.defi.rosen import RosenBridge
-from ergo_agent.defi.cash_v3 import CashV3Client
 from ergo_agent.defi.treasury import ErgoTreasury
 from ergo_agent.tools.safety import SafetyConfig, SafetyViolation
 
@@ -63,7 +62,6 @@ class ErgoToolkit:
         self._spectrum = SpectrumDEX(node)
         self._sigmausd = SigmaUSD(node)
         self._rosen = RosenBridge(node)
-        self._cash = CashV3Client(node, wallet)
         self._treasury = ErgoTreasury(node)
 
     # ------------------------------------------------------------------
@@ -356,48 +354,6 @@ class ErgoToolkit:
         }
 
 
-    def get_cash_pools(self, denomination: int) -> list[dict[str, Any]]:
-        """
-        Scan the blockchain for active $CASH v3 pools.
-        Returns a list of pool IDs and their current anonymity ring sizes.
-        """
-        # Read-only operation; bypasses strict safety gate
-        pools = self._cash.get_active_pools(denomination)
-        for p in pools:
-            p['current_ring_size'] = self._cash.evaluate_pool_anonymity(p['pool_id'])
-        return pools
-
-    def deposit_cash_to_pool(self, pool_id: str, denomination: int) -> dict[str, Any]:
-        """
-        Deposit a $CASH note denomination into a privacy pool to enter the ring.
-        """
-        self._safety.validate_send(
-            amount_erg=float(denomination),
-            destination=pool_id
-        )
-        stealth_key = "example_stealth_key_123" # Mock stealth key generation
-        builder = self._cash.build_deposit_tx(pool_id, stealth_key, denomination)
-        if self._safety.dry_run:
-            return {"status": "dry_run", "message": "Transaction verified, not submitted."}
-        tx = builder.build()
-        tx_id = self._node.submit_transaction(tx)
-        return {"status": "success", "tx_id": tx_id, "pool_id": pool_id, "amount": denomination}
-
-    def withdraw_cash_privately(self, pool_id: str, recipient_address: str, key_image: str) -> dict[str, Any]:
-        """
-        Withdraw a $CASH note from a privacy pool using an autonomous ring signature!
-        """
-        self._safety.validate_send(
-            amount_erg=100.0, # Withdrawal amount
-            destination=pool_id
-        )
-        if self._safety.dry_run:
-            return {"status": "dry_run", "message": "Ring Signature constructed successfully, transaction verified."}
-        builder = self._cash.build_withdrawal_tx(pool_id, recipient_address, key_image)
-        tx = builder.build()
-        tx_id = self._node.submit_transaction(tx)
-        return {"status": "success", "tx_id": tx_id, "recipient": recipient_address}
-
     def bridge_assets(
         self,
         to_chain: str,
@@ -579,9 +535,6 @@ class ErgoToolkit:
             "get_rosen_bridge_status": lambda _: self.get_rosen_bridge_status(),
             "send_funds": lambda i: self.send_funds(**i),
             "mint_token": lambda i: self.mint_token(**i),
-            "get_cash_pools": lambda i: self.get_cash_pools(**i),
-            "deposit_cash_to_pool": lambda i: self.deposit_cash_to_pool(**i),
-            "withdraw_cash_privately": lambda i: self.withdraw_cash_privately(**i),
             "create_treasury_proposal": lambda i: self.create_treasury_proposal(**i),
         }
 

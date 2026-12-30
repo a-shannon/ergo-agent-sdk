@@ -60,16 +60,6 @@ Complete reference for all public classes and methods.
         - address_to_ergo_tree
         - AddressError
 
-### Privacy Protocols
-
-::: ergo_agent.core.privacy
-    options:
-      members:
-        - find_optimal_pool
-        - build_pool_deposit_tx
-        - build_pool_withdraw_tx
-        - NUMS_H_HEX
-
 ### Data Models
 
 ::: ergo_agent.core.models.Box

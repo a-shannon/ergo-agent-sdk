@@ -34,20 +34,20 @@ def test_daily_limit_passes_within_budget():
 
 
 def test_contract_whitelist_blocks():
-    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
+    cfg = SafetyConfig(allowed_contracts=["wallet"])
     with pytest.raises(SafetyViolation, match="not in the allowed"):
         cfg.validate_send(amount_erg=1.0, destination="some_unknown_contract")
 
 
 def test_contract_whitelist_allows_p2pk():
-    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
+    cfg = SafetyConfig(allowed_contracts=["wallet"])
     # Valid P2PK wallet addresses remain allowed with a protocol-only list.
     cfg.validate_send(amount_erg=1.0, destination="9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 
 
 def test_contract_whitelist_allows_named_protocol():
-    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
-    cfg.validate_send(amount_erg=1.0, destination="privacy_pool")
+    cfg = SafetyConfig(allowed_contracts=["wallet"])
+    cfg.validate_send(amount_erg=1.0, destination="wallet")
 
 
 def test_rate_limit():

@@ -130,49 +130,4 @@ def build_openai_tools(toolkit: ErgoToolkit) -> list[dict[str, Any]]:
                 },
             },
         },
-        {
-            "type": "function",
-            "function": {
-                "name": "get_cash_pools",
-                "description": "Scan the blockchain for active $CASH v3 privacy pools.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "denomination": {"type": "integer", "description": "The token denomination (e.g., 100, 1000)"},
-                    },
-                    "required": ["denomination"],
-                },
-            },
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "deposit_cash_to_pool",
-                "description": "Deposit a $CASH note denomination into a privacy pool to enter the ring.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "pool_id": {"type": "string", "description": "The UTXO ID of the pool"},
-                        "denomination": {"type": "integer", "description": "The note denomination jumping into the pool."},
-                    },
-                    "required": ["pool_id", "denomination"],
-                },
-            },
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "withdraw_cash_privately",
-                "description": "Withdraw a $CASH note from a privacy pool using an autonomous ring signature!",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "pool_id": {"type": "string", "description": "The privacy pool to withdraw from."},
-                        "recipient_address": {"type": "string", "description": "Destination EIP-41 stealth address."},
-                        "key_image": {"type": "string", "description": "Hex string key image preventing double withdrawal."},
-                    },
-                    "required": ["pool_id", "recipient_address", "key_image"],
-                },
-            },
-        },
     ]

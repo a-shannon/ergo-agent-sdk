@@ -17,7 +17,7 @@ TESTNET_P2SH = "qWtzD1kcxSaDdD8nfFZZ5t1QqXQTYcfBXgTvAAF"
 
 @pytest.mark.parametrize("address", [MAINNET_P2PK, TESTNET_P2PK])
 def test_protocol_only_list_keeps_wallet_sends(address):
-    config = SafetyConfig(allowed_contracts=["privacy_pool"])
+    config = SafetyConfig(allowed_contracts=["wallet"])
     config.validate_send(1.0, address)
     with pytest.raises(SafetyViolation, match="not in the allowed"):
         config.validate_send(1.0, "9invalid_address")
@@ -49,8 +49,8 @@ def test_contract_addresses_need_exact_listing(address):
 
 def test_protocol_name_matches_exactly_and_keeps_known_callers():
     config = SafetyConfig()
-    config.validate_send(1.0, "privacy_pool")
-    for destination in ("spectrum", "Rosen Bridge", "SigmaUSD Bank", "prefixprivacy_poolSuffix"):
+    config.validate_send(1.0, "wallet")
+    for destination in ("spectrum", "Rosen Bridge", "SigmaUSD Bank", "prefixwalletSuffix"):
         with pytest.raises(SafetyViolation, match="not in the allowed"):
             config.validate_send(1.0, destination)
 
@@ -58,7 +58,7 @@ def test_protocol_name_matches_exactly_and_keeps_known_callers():
 def test_names_of_unavailable_protocols_still_allow_wallets():
     config = SafetyConfig(allowed_contracts=["spectrum", "SigmaUSD", "rosen"])
     config.validate_send(1.0, MAINNET_P2PK)
-    for destination in (MAINNET_P2S, "privacy_pool"):
+    for destination in (MAINNET_P2S, "unknown_target"):
         with pytest.raises(SafetyViolation, match="not in the allowed"):
             config.validate_send(1.0, destination)
 

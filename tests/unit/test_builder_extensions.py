@@ -261,44 +261,6 @@ class TestBuildWithExplicitInputs:
 
 
 # ---------------------------------------------------------------------------
-# Tests: privacy module constants
-# ---------------------------------------------------------------------------
-
-class TestPrivacyConstants:
-    """Test that privacy module constants are well-formed."""
-
-    def test_nums_h_hex_length(self) -> None:
-        """NUMS H should be a 33-byte compressed point (66 hex chars)."""
-        from ergo_agent.core.privacy import NUMS_H_HEX
-        assert len(NUMS_H_HEX) == 66
-        assert NUMS_H_HEX.startswith("02") or NUMS_H_HEX.startswith("03")
-
-    def test_pool_withdraw_script_contains_ring_proof(self) -> None:
-        """Withdrawal script should contain the ring signature construction."""
-        from ergo_agent.core.privacy import POOL_WITHDRAW_SCRIPT
-        assert "atLeast(1," in POOL_WITHDRAW_SCRIPT
-        assert "proveDlog" in POOL_WITHDRAW_SCRIPT
-        assert "proveDHTuple" in POOL_WITHDRAW_SCRIPT
-        assert "keyImage" in POOL_WITHDRAW_SCRIPT
-
-    def test_pool_deposit_script_checks_key_append(self) -> None:
-        """Deposit script should check that keys grow by one."""
-        from ergo_agent.core.privacy import POOL_DEPOSIT_SCRIPT
-        assert "keys.size + 1" in POOL_DEPOSIT_SCRIPT
-        assert "spaceOk" in POOL_DEPOSIT_SCRIPT
-
-    def test_note_contract_has_denomination_check(self) -> None:
-        """Note contract should validate denominations."""
-        from ergo_agent.core.privacy import NOTE_CONTRACT_SCRIPT
-        assert "denomValid" in NOTE_CONTRACT_SCRIPT
-        assert "proveDlog" in NOTE_CONTRACT_SCRIPT
-
-    def test_nums_h_embedded_in_withdraw_script(self) -> None:
-        """The NUMS H hex should appear in the withdrawal script."""
-        from ergo_agent.core.privacy import NUMS_H_HEX, POOL_WITHDRAW_SCRIPT
-        assert NUMS_H_HEX in POOL_WITHDRAW_SCRIPT
-
-# ---------------------------------------------------------------------------
 # Tests: Token Minting
 # ---------------------------------------------------------------------------
 

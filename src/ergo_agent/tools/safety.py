@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from ergo_agent.core.address import is_p2pk_address
 
 # Retain old protocol names as allowlist selectors for existing configurations.
-# Their transaction actions are disabled before any validation or network call.
-_PROTOCOL_NAMES = frozenset({"privacy_pool", "spectrum", "sigmausd", "rosen"})
+# The wallet selector keeps the default limited to P2PK receivers.
+_PROTOCOL_NAMES = frozenset({"wallet", "spectrum", "sigmausd", "rosen"})
 
 
 class SafetyViolation(Exception):
@@ -31,8 +31,8 @@ class SafetyConfig:
     Args:
         max_erg_per_tx:       Hard cap on ERG per single transaction
         max_erg_per_day:      Rolling 24h cap on total ERG spent
-        allowed_contracts:    Allowed protocol names and exact receiver addresses.
-                              Protocol-only lists allow valid P2PK wallet addresses.
+        allowed_contracts:    Allowed selectors and exact receiver addresses.
+                              Selector-only lists allow valid P2PK wallet addresses.
                               Listing an address restricts wallet sends to listed addresses.
                               An empty list leaves destinations unrestricted.
         rate_limit_per_hour:  Max number of state-changing actions per hour
@@ -40,7 +40,7 @@ class SafetyConfig:
     """
     max_erg_per_tx: float = 10.0
     max_erg_per_day: float = 50.0
-    allowed_contracts: list[str] = field(default_factory=lambda: ["privacy_pool"])
+    allowed_contracts: list[str] = field(default_factory=lambda: ["wallet"])
     rate_limit_per_hour: int = 20
     dry_run: bool = False
 
