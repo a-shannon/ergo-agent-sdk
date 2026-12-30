@@ -53,6 +53,8 @@ toolkit.send_funds(to=wallet.address, amount_erg=1.5)
 
 This example sends ERG back to the wallet's own address. It requires a funded, unlocked node wallet and submits a transaction when run. Token minting also pays to `wallet.address`, so include that address when using an explicit receiver list.
 
+Balance and box reads use the configured Explorer, which sees queried addresses; signing and submission use your node.
+
 ## Agent tools
 
 ```python

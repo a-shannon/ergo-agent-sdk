@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from ergo_agent.core.node import ErgoNode
+from ergo_agent.core.node import ErgoNode, ErgoNodeError
 from ergo_agent.core.wallet import Wallet
 
 ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By"
@@ -27,6 +27,8 @@ def test_public_methods_keep_key_on_own_node_only(monkeypatch, node_url):
             data = BOX
         elif path.endswith("/transactions/tx-id"):
             data = {"inputs": [], "outputs": []}
+        elif path.endswith("/mempool/transactions/submit"):
+            data = {"id": "tx-id"}
         elif "/mempool/" in path or path.endswith("/transactions") and request.method == "GET":
             data = {"items": []}
         elif path.endswith("/script/p2sAddress"):
@@ -70,3 +72,67 @@ def test_public_methods_keep_key_on_own_node_only(monkeypatch, node_url):
             assert key == "test-key"
         else:
             assert key is None
+
+
+@pytest.mark.parametrize(
+    "node_url",
+    [
+        "https://API.ERGOPLATFORM.COM", "HTTPS://api.ergoplatform.com",
+        "https://api.ergoplatform.com:443", "http://api.ergoplatform.com",
+        "https://api.ergoplatform.com/api", "https://api.ergoplatform.com.",
+        "https://API-TESTNET.ERGOPLATFORM.COM:443",
+        "https://NODE.ERGO.WATCH./node",
+    ],
+)
+def test_public_host_spellings_never_receive_key(monkeypatch, node_url):
+    seen = []
+
+    def handle(request):
+        seen.append((str(request.url), request.headers.get("api_key")))
+        if request.url.path.endswith("/networkState"):
+            return httpx.Response(200, json={"height": 1})
+        return httpx.Response(200, json={"id": "tx-id"})
+
+    original_client = httpx.Client
+    transport = httpx.MockTransport(handle)
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: original_client(transport=transport, **kwargs)
+    )
+    node = ErgoNode(
+        node_url=node_url, explorer_url="https://explorer.example", api_key="test-key"
+    )
+    assert node._node_headers() == {}
+    assert node.get_height() == 1
+    assert node.submit_transaction({"id": "signed"}) == "tx-id"
+    assert all(key is None for _, key in seen)
+    assert all(url.startswith("https://explorer.example/") for url, _ in seen)
+    node.close()
+
+
+@pytest.mark.parametrize(
+    "node_url",
+    ["http://own-node.example:9053", "HTTPS://OWN-NODE.EXAMPLE:9053/api", "https://own-node.example."],
+)
+def test_private_host_spellings_keep_key(node_url):
+    node = ErgoNode(node_url=node_url, api_key="test-key")
+    assert node._node_headers() == {"api_key": "test-key"}
+    node.close()
+
+
+def test_redirect_does_not_follow_with_key(monkeypatch):
+    seen = []
+
+    def handle(request):
+        seen.append(str(request.url))
+        return httpx.Response(302, headers={"Location": "https://api.ergoplatform.com/"})
+
+    original_client = httpx.Client
+    transport = httpx.MockTransport(handle)
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: original_client(transport=transport, **kwargs)
+    )
+    node = ErgoNode(node_url="http://own-node.example:9053", api_key="test-key")
+    with pytest.raises(ErgoNodeError, match="Transaction rejected"):
+        node.submit_transaction({"id": "signed"})
+    assert len(seen) == 1
+    node.close()

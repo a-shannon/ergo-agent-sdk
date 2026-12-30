@@ -7,6 +7,7 @@ Docs: https://api.ergoplatform.com/api/v1/docs/
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -15,6 +16,9 @@ from ergo_agent.core.models import NANOERG_PER_ERG, Balance, Box, Token, Transac
 # Public mainnet endpoints
 PUBLIC_NODE_URL = "https://api.ergoplatform.com"
 PUBLIC_EXPLORER_URL = "https://api.ergoplatform.com"
+_PUBLIC_NODE_HOSTS = frozenset({
+    "api.ergoplatform.com", "api-testnet.ergoplatform.com", "node.ergo.watch",
+})
 
 # Token name registry — common well-known tokens
 _KNOWN_TOKENS: dict[str, tuple[str, int]] = {
@@ -50,12 +54,21 @@ class ErgoNode:
         self.explorer_url = explorer_url.rstrip("/")
         self._api_key = api_key
         self._client = httpx.Client(
-            headers={"Content-Type": "application/json"}, timeout=timeout
+            headers={"Content-Type": "application/json"}, timeout=timeout,
+            follow_redirects=False,
         )
+
+    def _node_host(self) -> str:
+        """Normalize the configured host before deciding where a key may go."""
+        try:
+            return (urlsplit(self.node_url).hostname or "").rstrip(".").lower()
+        except ValueError:
+            return ""
 
     def _node_headers(self) -> dict[str, str]:
         """Use the configured key only for the user's own node endpoint."""
-        if self._api_key and self.node_url != PUBLIC_NODE_URL:
+        host = self._node_host()
+        if self._api_key and host and host not in _PUBLIC_NODE_HOSTS:
             return {"api_key": self._api_key}
         return {}
 
@@ -180,16 +193,18 @@ class ErgoNode:
         Returns:
             str: transaction ID
         """
-        response = self._client.post(
-            f"{self.node_url}/api/v1/transactions",
-            json=signed_tx,
-            headers=self._node_headers(),
+        own_node = bool(self._node_host()) and self._node_host() not in _PUBLIC_NODE_HOSTS
+        url = (
+            f"{self.node_url}/transactions" if own_node
+            else f"{self.explorer_url}/api/v1/mempool/transactions/submit"
         )
+        response = self._client.post(url, json=signed_tx, headers=self._node_headers() if own_node else {})
         if response.status_code != 200:
             raise ErgoNodeError(
                 f"Transaction rejected: {response.status_code} — {response.text}"
             )
-        return str(response.json())
+        result = response.json()
+        return str(result.get("id", response.text) if isinstance(result, dict) else result)
 
     # ------------------------------------------------------------------
     # Script compilation
@@ -247,8 +262,9 @@ class ErgoNode:
     # ------------------------------------------------------------------
 
     def _get(self, path: str) -> Any:
-        url = f"{self.node_url}{path}"
-        response = self._client.get(url, headers=self._node_headers())
+        explorer_path = path.startswith("/api/v1")
+        url = f"{self.explorer_url if explorer_path else self.node_url}{path}"
+        response = self._client.get(url, headers={} if explorer_path else self._node_headers())
         if response.status_code != 200:
             raise ErgoNodeError(f"API error {response.status_code} for {url}: {response.text}")
         return response.json()

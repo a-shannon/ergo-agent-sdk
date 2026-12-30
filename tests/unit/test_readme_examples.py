@@ -111,7 +111,7 @@ def test_readme_snippets_run_until_network(monkeypatch):
         "wallet", write_context["wallet"].address
     ]
     assert transport.calls[-1][0] == "GET"
-    assert transport.calls[-1][1].startswith("http://your-node:9053/")
+    assert transport.calls[-1][1].startswith("https://api.ergoplatform.com/")
 
     exec(compile(blocks[2], "README.md", "exec"), write_context)
     assert write_context["openai_tools"]
