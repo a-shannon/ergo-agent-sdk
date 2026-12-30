@@ -51,4 +51,4 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
-        # Uses trusted publishing — configure at pypi.org/manage/project/ergo-agent-sdk/settings/publishing/
+        # Uses trusted publishing; configure at pypi.org/manage/project/ergo-agent-sdk/settings/publishing/
