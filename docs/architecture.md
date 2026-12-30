@@ -147,7 +147,7 @@ graph LR
 | `max_erg_per_tx` | 10 ERG | Limit ERG sent in one toolkit action |
 | `max_erg_per_day` | 50 ERG | Limit recorded ERG sent in 24 hours |
 | `rate_limit_per_hour` | 20 | Limit toolkit actions per hour |
-| `allowed_contracts` | `["privacy_pool"]` | Permit valid P2PK receivers; exact addresses restrict sends |
+| `allowed_contracts` | `["privacy_pool"]` | Permit valid P2PK receivers; exact addresses restrict sends; `[]` permits any destination |
 | `dry_run` | `False` | Return a preview without signing or submitting |
 | `min_withdrawal_delay_blocks` | 100 | Recommended blocks between deposit and withdrawal |
 | `min_pool_ring_size` | 4 | Minimum ring size for withdrawal safety |

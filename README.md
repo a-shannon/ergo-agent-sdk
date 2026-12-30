@@ -190,6 +190,8 @@ SafetyConfig(
 
 `ErgoToolkit` checks `send_funds` and `mint_token` through `SafetyConfig` before signing. Direct `TransactionBuilder` calls do not use `SafetyConfig`. The limits count ERG sent, not the 0.0011 ERG miner fee or tokens.
 
+A protocol-only list permits valid P2PK wallet receivers. Add exact receiver addresses to restrict sends. P2S and P2SH addresses require exact listing. `[]` leaves destinations unrestricted.
+
 ---
 
 ## Documentation

@@ -11,6 +11,12 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
+from ergo_agent.core.address import is_p2pk_address
+
+# Protocol names in `allowed_contracts`. The actions of the last three are unavailable, but
+# a list with only their names still has to allow wallets, as in earlier versions.
+_PROTOCOL_NAMES = frozenset({"privacy_pool", "spectrum", "sigmausd", "rosen"})
+
 
 class SafetyViolation(Exception):
     """Raised when an agent action violates the configured safety rules."""
@@ -25,9 +31,10 @@ class SafetyConfig:
     Args:
         max_erg_per_tx:       Hard cap on ERG per single transaction
         max_erg_per_day:      Rolling 24h cap on total ERG spent
-        allowed_contracts:    Whitelist of allowed interaction targets.
-                              Use protocol names ("spectrum", "sigmausd", "rosen")
-                              or raw Ergo addresses.
+        allowed_contracts:    Allowed protocol names and exact receiver addresses.
+                              Protocol-only lists allow valid P2PK wallet addresses.
+                              Listing an address restricts wallet sends to listed addresses.
+                              An empty list leaves destinations unrestricted.
         rate_limit_per_hour:  Max number of state-changing actions per hour
         dry_run:              If True, build transactions but never submit them
     """
@@ -44,6 +51,19 @@ class SafetyConfig:
     _daily_spend_log: list[tuple[float, float]] = field(default_factory=list, repr=False)  # (timestamp, erg)
     _deposit_heights: dict[str, int] = field(default_factory=dict, repr=False)  # pool_id -> deposit height
 
+    def __post_init__(self) -> None:
+        self._validate_allowed_contracts()
+
+    def _validate_allowed_contracts(self) -> None:
+        if self.allowed_contracts is None:
+            raise SafetyViolation(
+                "allowed_contracts cannot be None; pass [] explicitly to allow any destination."
+            )
+        if not isinstance(self.allowed_contracts, list) or not all(
+            isinstance(item, str) for item in self.allowed_contracts
+        ):
+            raise SafetyViolation("allowed_contracts must be a list of strings.")
+
     def validate_send(self, amount_erg: float, destination: str) -> None:
         """
         Validate a send action. Raises SafetyViolation if any limit is exceeded.
@@ -52,6 +72,7 @@ class SafetyConfig:
             amount_erg: amount to send in ERG
             destination: target address or protocol name
         """
+        self._validate_allowed_contracts()
         # Per-transaction cap
         if amount_erg > self.max_erg_per_tx:
             raise SafetyViolation(
@@ -67,14 +88,19 @@ class SafetyConfig:
                 f"{daily_total:.4f} + {amount_erg:.4f} > {self.max_erg_per_day:.4f} ERG."
             )
 
-        # Contract whitelist
+        # Receiver and protocol allowlist
         if self.allowed_contracts:
             allowed = self.allowed_contracts
+            protocols = {item.casefold() for item in allowed} & _PROTOCOL_NAMES
+            only_protocols = all(item.casefold() in _PROTOCOL_NAMES for item in allowed)
             is_allowed = (
                 destination in allowed
-                or any(dest.lower() in destination.lower() for dest in allowed)
-                or destination.startswith("9")  # mainnet P2PK addresses
-                or destination.startswith("3")  # testnet P2PK addresses
+                or destination.casefold() in protocols
+                or (
+                    only_protocols
+                    and destination.startswith(("9", "3"))
+                    and is_p2pk_address(destination)
+                )
             )
             if not is_allowed:
                 raise SafetyViolation(

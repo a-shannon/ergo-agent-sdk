@@ -42,7 +42,7 @@ That's it. No node required, no wallet keys, no setup. The public Explorer API i
 | 📊 **Oracle prices** | Live ERG/USD from Oracle Pool v2 |
 | 🔒 **Privacy Pools** | Deposit, withdraw, and monitor ring-signature privacy pools |
 | 🔧 **LLM-ready** | OpenAI, Anthropic, and LangChain schemas |
-| 🛡️ **Safety layer** | Per-tx limits, daily caps, contract whitelists |
+| 🛡️ **Safety layer** | Per-tx limits, daily caps, protocol and exact receiver allowlists |
 | 🔑 **Wallet signing** | Sign transactions via Ergo node wallet API |
 
 ## Next Steps

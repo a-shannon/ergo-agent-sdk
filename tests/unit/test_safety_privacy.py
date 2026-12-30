@@ -11,15 +11,15 @@ from ergo_agent.tools.safety import SafetyConfig, SafetyViolation
 
 def test_testnet_p2pk_whitelisted():
     """Testnet P2PK addresses (prefix '3') should be allowed."""
-    cfg = SafetyConfig(allowed_contracts=["spectrum"])
+    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
     # Should NOT raise — testnet addresses start with "3"
     cfg.validate_send(amount_erg=1.0, destination="3Wywat3mESLP1q5MLZa9ybB3z8yv3KSK27jmdg9gyYjjRk4PKKvy")
 
 
 def test_mainnet_p2pk_whitelisted():
     """Mainnet P2PK addresses (prefix '9') should be allowed."""
-    cfg = SafetyConfig(allowed_contracts=["spectrum"])
-    cfg.validate_send(amount_erg=1.0, destination="9fXWbPxxxExampleMainnetAddress")
+    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
+    cfg.validate_send(amount_erg=1.0, destination="9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 
 
 def test_privacy_pool_protocol_in_default_whitelist():
@@ -32,7 +32,7 @@ def test_privacy_pool_protocol_in_default_whitelist():
 
 def test_unknown_destination_blocked():
     """Non-P2PK, non-whitelisted destinations should be rejected."""
-    cfg = SafetyConfig(allowed_contracts=["spectrum", "privacy_pool"])
+    cfg = SafetyConfig(allowed_contracts=["privacy_pool"])
     with pytest.raises(SafetyViolation, match="not in the allowed"):
         cfg.validate_send(amount_erg=1.0, destination="bc1qxy2kgdygjrsq...")
 
