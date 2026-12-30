@@ -5,10 +5,8 @@ Spectrum Finance uses AMM pool boxes following the Ergo eUTXO model.
 Each pool is a box containing both token reserves, protected by a script
 that enforces the x*y=k invariant.
 
-This adapter:
-1. Reads live market data from the Spectrum price-tracking API
-2. Computes swap quotes (output amount given input)
-3. Constructs swap order boxes (the actual swap transaction input)
+This adapter reads market data and computes estimated quotes. Order
+construction is unavailable until a verified script is implemented.
 
 API: https://api.spectrum.fi/v1/price-tracking/markets
 Reference: https://github.com/spectrum-finance/ergo-dex
@@ -283,110 +281,17 @@ class SpectrumDEX:
         min_output: int | None = None,
         max_slippage_pct: float = 1.0,
     ) -> dict[str, Any]:
-        """
-        Build a Spectrum DEX swap order dict for TransactionBuilder.add_output_raw().
-
-        On Ergo's eUTXO model, DEX swaps work via order boxes:
-        1. User creates an order box containing ERG + order parameters
-        2. Spectrum off-chain bots detect this box and execute the swap
-        3. User receives output tokens in a new box at their address
-
-        Args:
-            token_in: input token name (e.g. "ERG")
-            token_out: output token name (e.g. "SigUSD")
-            amount_erg: amount of ERG to swap
-            return_address: address to receive output tokens
-            min_output: minimum acceptable output amount (auto-calculated if None)
-            max_slippage_pct: max slippage for auto min_output calculation
-
-        Returns:
-            dict with 'ergo_tree', 'value_nanoerg', 'tokens', 'registers'
-            ready for TransactionBuilder.add_output_raw()
-        """
+        """Refuse an unsupported Spectrum order before making a quote."""
         raise RuntimeError(
-            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated."
+            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated. "
+            "Use get_quote() for read-only quotes, or use the Spectrum app."
         )
-        from ergo_agent.core.address import address_to_ergo_tree
-
-        # Get quote for the swap
-        quote = self.get_quote(token_in, token_out, amount_erg=amount_erg)
-
-        # Calculate minimum output with slippage
-        if min_output is None:
-            min_output = int(quote.token_out_amount * (1 - max_slippage_pct / 100))
-
-        # Get the ErgoTree for the return address
-        return_ergo_tree = address_to_ergo_tree(return_address)
-
-        # Token IDs
-        token_out_id = WELL_KNOWN_TOKENS.get(token_out, token_out)
-
-        # Spectrum swap order ErgoTree
-        swap_order_ergo_tree = self._get_swap_contract_ergo_tree(token_in, token_out)
-
-        # Value: input ERG amount + execution fee for bots
-        execution_fee = 2_000_000  # 0.002 ERG for bot execution
-        value_nanoerg = int(amount_erg * NANOERG_PER_ERG) + execution_fee
-
-        # Registers encode the order parameters:
-        # R4: return ErgoTree (where to send output tokens)
-        # R5: minimum output amount (SLong encoded)
-        # R6: execution fee nanoERG
-        registers = {
-            "R4": _encode_byte_array_register(bytes.fromhex(return_ergo_tree)),
-            "R5": _encode_slong_register(min_output),
-            "R6": _encode_slong_register(execution_fee),
-        }
-
-        return {
-            "ergo_tree": swap_order_ergo_tree,
-            "value_nanoerg": value_nanoerg,
-            "tokens": [],  # For ERG->Token swaps, no input tokens needed
-            "registers": registers,
-            "quote": {
-                "pool_id": quote.pool_id,
-                "expected_output": quote.token_out_amount,
-                "min_output": min_output,
-                "token_out_id": token_out_id,
-                "price_impact_pct": quote.price_impact_pct,
-                "fee_pct": quote.fee_pct,
-            },
-        }
 
     def _get_swap_contract_ergo_tree(self, token_in: str, token_out: str) -> str:
-        """
-        Get the ErgoTree for the appropriate Spectrum swap contract.
-
-        Spectrum has different contracts for:
-        - N2T: native ERG to token swaps
-        - T2T: token to token swaps
-        """
+        """Refuse the incomplete bundled order script."""
         raise RuntimeError(
-            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated."
-        )
-        # Spectrum N2T (ERG -> Token) swap contract ErgoTree
-        # This is a well-known, audited contract on Ergo mainnet
-        # Source: https://github.com/spectrum-finance/ergo-dex
-        if token_in == "ERG":
-            # N2T swap order contract
-            return (
-                "19c0062904000400040204020404040404060406040804080404040204000400"
-                "040204020400040a050005000404040204020e20"
-                + WELL_KNOWN_TOKENS.get(token_out, token_out)
-                + "0400040404020402040204040400050005feffffffffffffffff01050005000580"
-                "897a04000580897a040005040004000100d806d601b2a5730000d602e4c6a7"
-                "0410d603e4c6a70510d604e4c6a70610d605b2db63087201730100d606b2"
-                "db6308a7730200ea02d1ededed93b1a57303938cb2db63087203730400017305"
-                "93c2b2a5730600d801d607e4c68c050604ededed93e4c68c0706049591"
-                "a37307d19683020193a38cc7b2a5730800001793c1b2a5730900d804d607"
-                "e4c6a70410d608b2a5730a00d609b2db63087208730b00d60ae4c68c090604"
-                "edededed93cbc27208730c93d0e4c68c090504e4c6a7040e93e4c6"
-                "8c090404e4c6a70804"
-            )
-        # T2T swap: would need token_in ID embedded in the contract
-        raise SpectrumDEXError(
-            f"Only ERG->Token swaps are currently supported. "
-            f"T2T ({token_in}->{token_out}) coming in v0.2."
+            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated. "
+            "Use get_quote() for read-only quotes, or use the Spectrum app."
         )
 
     def close(self) -> None:
@@ -397,35 +302,3 @@ class SpectrumDEX:
 
     def __exit__(self, *_: Any) -> None:
         self.close()
-
-
-# ------------------------------------------------------------------
-# Register encoding helpers (Ergo Sigma serialization)
-# ------------------------------------------------------------------
-
-def _encode_slong_register(value: int) -> str:
-    """Encode an integer as an Ergo SLong register value (hex string)."""
-    # SLong type prefix = 0x05
-    # ZigZag encoding: (n << 1) ^ (n >> 63)
-    zigzag = (value << 1) ^ (value >> 63)
-    # VLQ encoding
-    result = [0x05]  # SLong type byte
-    while zigzag > 0x7F:
-        result.append((zigzag & 0x7F) | 0x80)
-        zigzag >>= 7
-    result.append(zigzag & 0x7F)
-    return bytes(result).hex()
-
-
-def _encode_byte_array_register(data: bytes) -> str:
-    """Encode a byte array as an Ergo register value (hex string)."""
-    # Type prefix 0x0e = Coll[Byte]
-    length = len(data)
-    # VLQ encode the length
-    vlq_len = []
-    n = length
-    while n > 0x7F:
-        vlq_len.append((n & 0x7F) | 0x80)
-        n >>= 7
-    vlq_len.append(n & 0x7F)
-    return bytes([0x0e] + vlq_len).hex() + data.hex()

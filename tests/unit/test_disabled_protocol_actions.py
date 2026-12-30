@@ -16,17 +16,17 @@ from ergo_agent.tools.toolkit import ErgoToolkit
 @pytest.mark.parametrize("allowed", [None, ["spectrum", "sigmausd", "rosen"]])
 @pytest.mark.parametrize("dry_run", [False, True])
 @pytest.mark.parametrize(
-    "method,args",
+    "method,args,guide",
     [
-        ("swap_erg_for_token", ("SigUSD", 1.0)),
-        ("bridge_assets", ("Cardano", "addr1", 1.0)),
-        ("mint_sigusd", (100,)),
-        ("redeem_sigusd", (100,)),
-        ("mint_sigmrsv", (100,)),
-        ("redeem_sigmrsv", (100,)),
+        ("swap_erg_for_token", ("SigUSD", 1.0), "get_swap_quote"),
+        ("bridge_assets", ("Cardano", "addr1", 1.0), "get_rosen_bridge_status"),
+        ("mint_sigusd", (100,), "get_sigmausd_state"),
+        ("redeem_sigusd", (100,), "get_sigmausd_state"),
+        ("mint_sigmrsv", (100,), "get_sigmausd_state"),
+        ("redeem_sigmrsv", (100,), "get_sigmausd_state"),
     ],
 )
-def test_toolkit_refuses_before_side_effects(allowed, dry_run, method, args):
+def test_toolkit_refuses_before_side_effects(allowed, dry_run, method, args, guide):
     node = MagicMock()
     wallet = MagicMock()
     wallet.read_only = False
@@ -42,9 +42,10 @@ def test_toolkit_refuses_before_side_effects(allowed, dry_run, method, args):
     toolkit._spectrum.get_quote = MagicMock()
 
     with patch("ergo_agent.core.builder.TransactionBuilder") as builder:
-        with pytest.raises(RuntimeError, match="unavailable"):
+        with pytest.raises(RuntimeError, match="unavailable") as refusal:
             getattr(toolkit, method)(*args)
         builder.assert_not_called()
+    assert guide in str(refusal.value)
 
     toolkit._sigmausd.get_bank_state.assert_not_called()
     toolkit._spectrum.get_quote.assert_not_called()
@@ -65,20 +66,20 @@ def test_sigmausd_builder_refuses_before_bank_or_node(method, args):
     node = MagicMock()
     client = SigmaUSD(node)
     client.get_bank_state = MagicMock()
-    with patch("ergo_agent.defi.sigmausd.TransactionBuilder") as builder:
-        with pytest.raises(RuntimeError, match="unavailable"):
+    with patch("httpx.Client.get", side_effect=AssertionError("network call")):
+        with pytest.raises(RuntimeError, match="unavailable") as refusal:
             getattr(client, method)(*args, MagicMock())
-        builder.assert_not_called()
+    assert "get_bank_state()" in str(refusal.value)
     client.get_bank_state.assert_not_called()
     node.get_unspent_boxes.assert_not_called()
 
 
 def test_rosen_builder_refuses_before_node():
     node = MagicMock()
-    with patch("ergo_agent.defi.rosen.TransactionBuilder") as builder:
-        with pytest.raises(RuntimeError, match="unavailable"):
+    with patch("httpx.Client.get", side_effect=AssertionError("network call")):
+        with pytest.raises(RuntimeError, match="unavailable") as refusal:
             RosenBridge(node).build_bridge_tx("Cardano", "addr1", 1.0, {}, MagicMock())
-        builder.assert_not_called()
+    assert "get_bridge_status()" in str(refusal.value)
     node.get_unspent_boxes.assert_not_called()
     node._resolve_address_to_tree.assert_not_called()
 
@@ -86,9 +87,19 @@ def test_rosen_builder_refuses_before_node():
 def test_spectrum_builder_refuses_before_quote():
     dex = SpectrumDEX(MagicMock())
     dex.get_quote = MagicMock()
-    with pytest.raises(RuntimeError, match="unavailable"):
+    with pytest.raises(RuntimeError, match="unavailable") as refusal:
         dex.build_swap_order("ERG", "SigUSD", 1.0, "9invalid")
+    assert "get_quote()" in str(refusal.value)
     dex.get_quote.assert_not_called()
+
+
+def test_spectrum_contract_accessor_refuses_and_bad_constants_are_absent():
+    dex = SpectrumDEX(MagicMock())
+    with pytest.raises(RuntimeError, match="unavailable.*truncated"):
+        dex._get_swap_contract_ergo_tree("ERG", "SigUSD")
+    for name in ("BANK_ADDRESS", "BANK_NFT_ID"):
+        assert not hasattr(SigmaUSD, name)
+    assert not hasattr(RosenBridge, "ROSEN_BANK_ADDRESS")
 
 
 def test_tool_lists_and_dispatch_do_not_offer_disabled_actions(monkeypatch):

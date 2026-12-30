@@ -225,85 +225,11 @@ class ErgoToolkit:
         amount_erg: float,
         max_slippage_pct: float = 1.0,
     ) -> dict[str, Any]:
-        """
-        Swap ERG for a token on Spectrum DEX.
-
-        Args:
-            token_out: Token to receive (e.g. "SigUSD")
-            amount_erg: Amount of ERG to spend
-            max_slippage_pct: Maximum acceptable price impact (default 1%)
-
-        Returns:
-            dict with quote info and tx_id (or dry_run confirmation)
-        """
+        """Refuse unsupported Spectrum swap execution."""
         raise RuntimeError(
-            "Spectrum swaps are unavailable: the bundled order script is truncated."
+            "Spectrum swaps are unavailable: the bundled order ErgoTree is truncated. "
+            "Use get_swap_quote() for read-only quotes, or use the Spectrum app."
         )
-        self._safety.validate_rate_limit()
-        self._safety.validate_send(amount_erg, "spectrum")
-
-        # Get quote first
-        quote = self._dex.get_quote("ERG", token_out, amount_erg=amount_erg)
-
-        if quote.price_impact_pct > max_slippage_pct:
-            return {
-                "status": "rejected",
-                "reason": f"Price impact {quote.price_impact_pct:.2f}% exceeds max slippage {max_slippage_pct:.2f}%",
-                "quote": {
-                    "token_out_amount": quote.token_out_amount,
-                    "price_impact_pct": quote.price_impact_pct,
-                },
-            }
-
-        if self._safety.dry_run:
-            logger.info(f"[DRY RUN] Would swap {amount_erg} ERG for ~{quote.token_out_amount} {token_out}")
-            return {
-                "status": "dry_run",
-                "would_swap_erg": amount_erg,
-                "expected_out": quote.token_out_amount,
-                "token_out": token_out,
-                "price_impact_pct": quote.price_impact_pct,
-            }
-
-        if self._wallet.read_only:
-            return {"status": "error", "message": "Wallet is read-only -- cannot execute swaps."}
-
-        # Build Spectrum swap order transaction
-        from ergo_agent.core.builder import TransactionBuilder
-
-        order = self._dex.build_swap_order(
-            token_in="ERG",
-            token_out=token_out,
-            amount_erg=amount_erg,
-            return_address=self._wallet.address,
-            max_slippage_pct=max_slippage_pct,
-        )
-
-        tx = (
-            TransactionBuilder(self._node, self._wallet)
-            .add_output_raw(
-                ergo_tree=order["ergo_tree"],
-                value_nanoerg=order["value_nanoerg"],
-                tokens=order["tokens"],
-                registers=order["registers"],
-            )
-            .build()
-        )
-
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-
-        self._safety.record_action(erg_spent=amount_erg)
-        logger.info(f"Swap order submitted: {amount_erg} ERG -> {token_out} -- tx: {tx_id}")
-        return {
-            "status": "submitted",
-            "tx_id": tx_id,
-            "amount_erg": amount_erg,
-            "token_out": token_out,
-            "expected_output": order["quote"]["expected_output"],
-            "min_output": order["quote"]["min_output"],
-            "price_impact_pct": order["quote"]["price_impact_pct"],
-        }
 
     def mint_token(self, name: str, description: str, amount: int, decimals: int) -> dict[str, Any]:
         """
@@ -363,114 +289,41 @@ class ErgoToolkit:
         to_chain: str,
         to_address: str,
         amount_erg: float = 0.0,
-        tokens: dict[str, int] | None = None
+        tokens: dict[str, int] | None = None,
     ) -> dict[str, Any]:
-        """
-        Bridge ERG or tokens to another blockchain via Rosen Bridge.
-        """
+        """Refuse unsupported Rosen bridge locks."""
         raise RuntimeError(
-            "Rosen bridging is unavailable: the receiver address and lock registers are invalid."
+            "Rosen bridging is unavailable: the receiver address and lock registers are invalid. "
+            "Use get_rosen_bridge_status() for read-only status, or use the Rosen Bridge app."
         )
-        tokens = tokens or {}
-
-        # Verify sending limits to the bridge contract
-        self._safety.validate_rate_limit()
-        self._safety.validate_send(amount_erg=amount_erg, destination="Rosen Bridge")
-
-        if self._safety.dry_run:
-             return {
-                 "status": "dry_run",
-                 "would_bridge_erg": amount_erg,
-                 "would_bridge_tokens": tokens,
-                 "destination_chain": to_chain,
-                 "destination_address": to_address
-             }
-
-        tx = self._rosen.build_bridge_tx(to_chain, to_address, amount_erg, tokens, self._wallet)
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-
-        self._safety.record_action(erg_spent=amount_erg)
-        return {
-            "status": "success",
-            "tx_id": tx_id,
-            "destination": f"{to_chain} ({to_address})",
-            "bridged_erg": amount_erg
-        }
 
     def mint_sigusd(self, amount_sigusd: int) -> dict[str, Any]:
-        """
-        Mint SigUSD using ERG from the wallet.
-        """
+        """Refuse unsupported SigUSD minting."""
         raise RuntimeError(
-            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone."
+            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone. "
+            "Use get_sigmausd_state() for read-only state, or use the SigmaUSD app."
         )
-        self._safety.validate_rate_limit()
-        state = self._sigmausd.get_bank_state()
-        cost_erg = (amount_sigusd * state["sigusd_price_nanoerg"] * 1.02) / 1e9
-        self._safety.validate_send(amount_erg=cost_erg, destination="SigmaUSD Bank")
-
-        if self._safety.dry_run:
-             return {"status": "dry_run", "would_mint": amount_sigusd, "cost_erg": cost_erg}
-
-        tx = self._sigmausd.build_mint_sigusd_tx(amount_sigusd, self._wallet)
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-        self._safety.record_action(erg_spent=cost_erg)
-        return {"status": "success", "tx_id": tx_id, "minted_sigusd": amount_sigusd}
 
     def redeem_sigusd(self, amount_sigusd: int) -> dict[str, Any]:
-        """
-        Redeem SigUSD for ERG.
-        """
+        """Refuse unsupported SigUSD redemption."""
         raise RuntimeError(
-            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone."
+            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone. "
+            "Use get_sigmausd_state() for read-only state, or use the SigmaUSD app."
         )
-        self._safety.validate_rate_limit()
-        if self._safety.dry_run:
-             return {"status": "dry_run", "would_redeem": amount_sigusd}
-
-        tx = self._sigmausd.build_redeem_sigusd_tx(amount_sigusd, self._wallet)
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-        return {"status": "success", "tx_id": tx_id, "redeemed_sigusd": amount_sigusd}
 
     def mint_sigmrsv(self, amount_sigrsv: int) -> dict[str, Any]:
-        """
-        Mint SigRSV (Reserve coin) using ERG from the wallet.
-        """
+        """Refuse unsupported SigRSV minting."""
         raise RuntimeError(
-            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone."
+            "SigmaUSD minting is unavailable: the placeholder receiver is spendable by anyone. "
+            "Use get_sigmausd_state() for read-only state, or use the SigmaUSD app."
         )
-        self._safety.validate_rate_limit()
-        state = self._sigmausd.get_bank_state()
-        cost_erg = (amount_sigrsv * state["sigrsv_price_nanoerg"] * 1.02) / 1e9
-        self._safety.validate_send(amount_erg=cost_erg, destination="SigmaUSD Bank")
-
-        if self._safety.dry_run:
-             return {"status": "dry_run", "would_mint": amount_sigrsv, "cost_erg": cost_erg}
-
-        tx = self._sigmausd.build_mint_sigrsv_tx(amount_sigrsv, self._wallet)
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-        self._safety.record_action(erg_spent=cost_erg)
-        return {"status": "success", "tx_id": tx_id, "minted_sigrsv": amount_sigrsv}
 
     def redeem_sigmrsv(self, amount_sigrsv: int) -> dict[str, Any]:
-        """
-        Redeem SigRSV (Reserve coin) for ERG.
-        """
+        """Refuse unsupported SigRSV redemption."""
         raise RuntimeError(
-            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone."
+            "SigmaUSD redemption is unavailable: the placeholder receiver is spendable by anyone. "
+            "Use get_sigmausd_state() for read-only state, or use the SigmaUSD app."
         )
-        self._safety.validate_rate_limit()
-        if self._safety.dry_run:
-             return {"status": "dry_run", "would_redeem": amount_sigrsv}
-
-        tx = self._sigmausd.build_redeem_sigrsv_tx(amount_sigrsv, self._wallet)
-        signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-        return {"status": "success", "tx_id": tx_id, "redeemed_sigrsv": amount_sigrsv}
 
     def create_treasury_proposal(self, treasury_address: str, target_address: str, amount_erg: float, description: str) -> dict[str, Any]:
         """
