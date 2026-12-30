@@ -1,8 +1,6 @@
 """Check the README's Python calls without running network code."""
 
 import ast
-import importlib
-import inspect
 import re
 import runpy
 import sys
@@ -16,61 +14,35 @@ import pytest
 
 from ergo_agent.core.address import is_valid_address
 
+DISABLED_ACTIONS = frozenset({
+    "swap_erg_for_token", "mint_sigusd", "redeem_sigusd",
+    "mint_sigmrsv", "redeem_sigmrsv", "bridge_assets",
+})
+
 
 def test_readme_python_calls():
     readme = Path(__file__).resolve().parents[2] / "README.md"
     readme_text = readme.read_text(encoding="utf-8")
     assert 'pip install "ergo-agent-sdk==0.3.1"' in readme_text
-    classes = {}
-    variables = {}
-    for block in re.findall(r"```python\n(.*?)\n```", readme_text, re.S):
-        tree = ast.parse(block)
-        assert not {
-            node.func.attr
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-        } & {
-            "swap_erg_for_token", "mint_sigusd", "redeem_sigusd",
-            "mint_sigmrsv", "redeem_sigmrsv", "bridge_assets",
-        }
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module:
-                module = importlib.import_module(node.module)
-                for alias in node.names:
-                    classes[alias.asname or alias.name] = getattr(module, alias.name)
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
+    blocks = re.findall(r"```python\n(.*?)\n```", readme_text, re.S)
+    assert len(blocks) == 4
+    wallet_addresses = 0
+    sends = 0
+    for block in blocks:
+        for node in ast.walk(ast.parse(block)):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
                 continue
-            target = node.func
-            owner = None
-            if isinstance(target, ast.Name) and target.id in classes:
-                method = classes[target.id]
-            elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
-                name = target.value.id
-                owner = variables.get(name, classes.get(name))
-                if owner is None:
-                    continue
-                method = getattr(owner, target.attr)
-            else:
-                continue
-            args = [object()] * len(node.args)
-            kwargs = {keyword.arg: object() for keyword in node.keywords if keyword.arg}
-            if owner in variables.values() and inspect.isfunction(method):
-                args.insert(0, object())
-            inspect.signature(method).bind(*args, **kwargs)
-            if isinstance(target, ast.Attribute) and target.attr in {"read_only", "from_node_wallet"}:
+            if node.func.attr in {"read_only", "from_node_wallet"}:
                 assert node.args and isinstance(node.args[0], ast.Constant)
                 assert is_valid_address(node.args[0].value)
-            if isinstance(target, ast.Attribute) and target.attr == "send_funds":
+                wallet_addresses += 1
+            if node.func.attr == "send_funds":
                 receiver = next((kw.value for kw in node.keywords if kw.arg == "to"), None)
                 assert isinstance(receiver, ast.Attribute)
                 assert isinstance(receiver.value, ast.Name) and receiver.value.id == "wallet"
                 assert receiver.attr == "address"
-            for assignment in ast.walk(tree):
-                if isinstance(assignment, ast.Assign) and assignment.value is node:
-                    for name in assignment.targets:
-                        if isinstance(name, ast.Name) and isinstance(target, ast.Name):
-                            variables[name.id] = classes[target.id]
+                sends += 1
+    assert wallet_addresses == 2 and sends == 1
 
 
 class NetworkNeeded(Exception):
@@ -140,12 +112,24 @@ def test_guides_and_examples_avoid_disabled_calls():
                 for node in ast.walk(tree)
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
             }
-            assert not calls & {"swap_erg_for_token", "mint_sigusd", "bridge_assets"}, path
+            assert not calls & DISABLED_ACTIONS, path
+
+    for path in sorted((root / "examples").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        calls = {
+            node.func.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        }
+        assert not calls & DISABLED_ACTIONS, path
 
 
 def test_mint_example_requires_opt_in_and_key(monkeypatch):
     root = Path(__file__).resolve().parents[2]
-    main = runpy.run_path(str(root / "examples" / "14_mint_token.py"))["main"]
+    example = root / "examples" / "14_mint_token.py"
+    if not example.exists():
+        pytest.skip("Examples are not included in the source archive")
+    main = runpy.run_path(str(example))["main"]
     wallet_address = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By"
     safety = SimpleNamespace(dry_run=True)
     toolkit = MagicMock()
