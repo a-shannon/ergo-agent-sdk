@@ -7,6 +7,7 @@ Docs: https://api.ergoplatform.com/api/v1/docs/
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -15,6 +16,9 @@ from ergo_agent.core.models import NANOERG_PER_ERG, Balance, Box, Token, Transac
 # Public mainnet endpoints
 PUBLIC_NODE_URL = "https://api.ergoplatform.com"
 PUBLIC_EXPLORER_URL = "https://api.ergoplatform.com"
+_PUBLIC_NODE_HOSTS = frozenset({
+    "api.ergoplatform.com", "api-testnet.ergoplatform.com", "node.ergo.watch",
+})
 
 # Token name registry — common well-known tokens
 _KNOWN_TOKENS: dict[str, tuple[str, int]] = {
@@ -48,10 +52,25 @@ class ErgoNode:
     ) -> None:
         self.node_url = node_url.rstrip("/")
         self.explorer_url = explorer_url.rstrip("/")
-        headers: dict[str, str] = {"Content-Type": "application/json"}
-        if api_key:
-            headers["api_key"] = api_key
-        self._client = httpx.Client(headers=headers, timeout=timeout)
+        self._api_key = api_key
+        self._client = httpx.Client(
+            headers={"Content-Type": "application/json"}, timeout=timeout,
+            follow_redirects=False,
+        )
+
+    def _node_host(self) -> str:
+        """Normalize the configured host before deciding where a key may go."""
+        try:
+            return (urlsplit(self.node_url).hostname or "").rstrip(".").lower()
+        except ValueError:
+            return ""
+
+    def _node_headers(self) -> dict[str, str]:
+        """Use the configured key only for the user's own node endpoint."""
+        host = self._node_host()
+        if self._api_key and host and host not in _PUBLIC_NODE_HOSTS:
+            return {"api_key": self._api_key}
+        return {}
 
     # ------------------------------------------------------------------
     # Chain info
@@ -107,7 +126,7 @@ class ErgoNode:
         # Try local node blockchain endpoint first (instant, no indexing lag)
         try:
             url = f"{self.node_url}/blockchain/box/unspent/byAddress/{address}"
-            response = self._client.get(url)
+            response = self._client.get(url, headers=self._node_headers())
             if response.status_code == 200:
                 items = response.json()[:limit]
                 if items:
@@ -129,7 +148,7 @@ class ErgoNode:
         for endpoint in [f"/utxo/withPool/byId/{box_id}", f"/utxo/byId/{box_id}"]:
             try:
                 url = f"{self.node_url}{endpoint}"
-                response = self._client.get(url)
+                response = self._client.get(url, headers=self._node_headers())
                 if response.status_code == 200:
                     return self._parse_box(response.json())
             except Exception:
@@ -211,6 +230,7 @@ class ErgoNode:
             response = self._client.post(
                 f"{self.node_url}/transactions",
                 json=signed_tx,
+                headers=self._node_headers(),
             )
             if response.status_code == 200:
                 return str(response.json())
@@ -230,16 +250,7 @@ class ErgoNode:
                 f"Transaction rejected: {response.status_code} — {error_text}"
             )
         except httpx.ReadTimeout:
-            # Final fallback to community nodes if Explorer times out
-            fallback_nodes = ["http://128.253.41.110:9052", "http://213.239.193.208:9052", "http://168.138.185.215:9052"]
-            for f_node in fallback_nodes:
-                try:
-                    f_resp = self._client.post(f"{f_node}/transactions", json=signed_tx, timeout=5.0)
-                    if f_resp.status_code == 200:
-                        return str(f_resp.json())
-                except Exception:
-                    continue
-            raise ErgoNodeError("Transaction broadcast failed: All nodes and fallbacks timed out.") from None
+            raise ErgoNodeError("Transaction broadcast timed out.") from None
 
     # ------------------------------------------------------------------
     # Script compilation
@@ -297,9 +308,11 @@ class ErgoNode:
     # ------------------------------------------------------------------
 
     def _get(self, path: str) -> Any:
-        base = self.explorer_url if path.startswith("/api/v1") else self.node_url
+        use_explorer = path.startswith("/api/v1")
+        base = self.explorer_url if use_explorer else self.node_url
         url = f"{base}{path}"
-        response = self._client.get(url)
+        headers = {} if use_explorer else self._node_headers()
+        response = self._client.get(url, headers=headers)
         if response.status_code != 200:
             raise ErgoNodeError(f"API error {response.status_code} for {url}: {response.text}")
         return response.json()
