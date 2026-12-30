@@ -109,7 +109,7 @@ print(toolkit.get_swap_quote(token_in="ERG", token_out="SigUSD", amount_erg=1.0)
 print(toolkit.get_safety_status())
 ```
 
-Every method returns a JSON string that an LLM can parse and reason about.
+Direct toolkit methods return dictionaries. `execute_tool()` returns a JSON string for an LLM tool call.
 
 ---
 

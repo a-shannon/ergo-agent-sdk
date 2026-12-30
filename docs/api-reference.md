@@ -112,7 +112,6 @@ Complete reference for all public classes and methods.
         - get_pools
         - get_erg_price_in_sigusd
         - get_quote
-        - build_swap_order
         - close
 
 ### SigmaUSD
@@ -122,10 +121,6 @@ Complete reference for all public classes and methods.
       members:
         - __init__
         - get_bank_state
-        - build_mint_sigusd_tx
-        - build_mint_sigmrsv_tx
-        - build_redeem_sigusd_tx
-        - build_redeem_sigmrsv_tx
 
 ### RosenBridge
 
@@ -134,7 +129,6 @@ Complete reference for all public classes and methods.
       members:
         - __init__
         - get_bridge_status
-        - build_bridge_tx
 
 ### ErgoTreasury
 
@@ -161,21 +155,19 @@ Complete reference for all public classes and methods.
         - get_swap_quote
         - get_mempool_status
         - get_safety_status
-        - send_erg
-        - swap_erg_for_token
-        - mint_sigusd
-        - redeem_sigusd
-        - mint_sigmrsv
-        - redeem_sigmrsv
-        - bridge_assets
+        - send_funds
+        - mint_token
+        - get_sigmausd_state
+        - get_rosen_bridge_status
         - create_treasury_proposal
         - execute_tool
         - to_openai_tools
         - to_anthropic_tools
         - to_langchain_tools
-        - get_privacy_pools
-        - deposit_to_privacy_pool
-        - withdraw_from_privacy_pool
+        - privacy_pool_get_status
+        - privacy_pool_deposit
+        - privacy_pool_withdraw
+        - privacy_pool_export_view_key
 
 ### SafetyConfig
 

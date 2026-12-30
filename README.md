@@ -1,8 +1,10 @@
 # ergo-agent-sdk 🤖⛓️
 
+This branch is work in progress. Use the latest released version for production.
+
 > **Open-source Python SDK for AI agents on the Ergo blockchain.**
 
-Give any LLM agent (Claude, GPT-4, Gemini, LangChain, CrewAI, AutoGPT...) the ability to read wallet balances, fetch live prices, swap tokens on Spectrum DEX, mint stablecoins, bridge assets — all autonomously, with built-in safety guardrails.
+Give LLM agents access to wallet balances, live prices, swap quotes, and native transfers with configurable safety limits.
 
 [![PyPI version](https://badge.fury.io/py/ergo-agent-sdk.svg)](https://badge.fury.io/py/ergo-agent-sdk)
 [![Documentation Status](https://readthedocs.org/projects/ergo-agent-sdk/badge/?version=latest)](https://ergo-agent-sdk.readthedocs.io/en/latest/?badge=latest)
@@ -114,16 +116,15 @@ toolkit = ErgoToolkit(
     safety=SafetyConfig(
         max_erg_per_tx=5.0,
         max_erg_per_day=50.0,
-        allowed_contracts=["spectrum"],
+        allowed_contracts=["privacy_pool"],
         rate_limit_per_hour=20,
     )
 )
 
 # Send ERG
-toolkit.send_erg(to="9f...", amount_erg=1.5)
+toolkit.send_funds(to=wallet.address, amount_erg=1.5)
 
-# Swap ERG for a token on Spectrum DEX
-toolkit.swap_erg_for_token(token_out="SigUSD", amount_erg=1.0)
+# Spectrum quotes are read-only. Swap execution is unavailable.
 ```
 
 ### Use with LLM frameworks
@@ -150,17 +151,14 @@ lc_tools = toolkit.to_langchain_tools()
 | `get_swap_quote` | Spectrum DEX swap quote | No |
 | `get_mempool_status` | Pending transactions | No |
 | `get_safety_status` | Current spending limits & usage | No |
+| `get_sigmausd_state` | Read SigmaUSD bank state | No |
+| `get_rosen_bridge_status` | Read Rosen Bridge status | No |
 | `send_funds` | Send ERG and/or native tokens to an address | Yes |
-| `swap_erg_for_token` | Execute a swap on Spectrum DEX | Yes |
-| `mint_sigusd` | Mint SigmaUSD stablecoins via AgeUSD Bank | Yes |
-| `redeem_sigusd` | Redeem SigmaUSD to ERG | Yes |
-| `mint_sigmrsv` | Mint ReserveCoins (Long ERG) | Yes |
-| `redeem_sigmrsv` | Redeem ReserveCoins | Yes |
-| `bridge_assets` | Bridge assets to other chains via Rosen Bridge | Yes |
 | `mint_token` | Mint a new native Ergo token (EIP-004) | Yes |
-| `get_privacy_pools` | List active ring-signature privacy pools | No |
-| `deposit_to_privacy_pool` | Deposit into a privacy pool (returns secret key) | Yes |
-| `withdraw_from_privacy_pool` | Withdraw from a privacy pool via ring signature | Yes |
+| `privacy_pool_get_status` | Read a pool box status | No |
+| `privacy_pool_deposit` | Create deposit intent data locally | No |
+| `privacy_pool_withdraw` | Create withdrawal proof data locally | No |
+| `privacy_pool_export_view_key` | Export a view key from a local secret | No |
 
 ---
 
@@ -184,13 +182,13 @@ Every state-changing action passes through `SafetyConfig` before execution:
 SafetyConfig(
     max_erg_per_tx=10.0,                  # hard cap per transaction
     max_erg_per_day=50.0,                 # daily rolling limit
-    allowed_contracts=["spectrum"],        # contract whitelist
+    allowed_contracts=["privacy_pool"],     # protocol intent name
     rate_limit_per_hour=20,               # max 20 actions/hour
     dry_run=False,                        # set True for dry-run mode
 )
 ```
 
-An agent cannot bypass, override, or disable the safety layer. This is by design — the SDK is built for **trustless autonomy**.
+`ErgoToolkit` checks `send_funds` and `mint_token` through `SafetyConfig` before signing. Direct `TransactionBuilder` calls do not use `SafetyConfig`. The limits count ERG sent, not the 0.0011 ERG miner fee or tokens.
 
 ---
 

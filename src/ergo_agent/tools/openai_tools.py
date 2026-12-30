@@ -97,35 +97,6 @@ def build_openai_tools(toolkit: ErgoToolkit) -> list[dict[str, Any]]:
         {
             "type": "function",
             "function": {
-                "name": "swap_erg_for_token",
-                "description": (
-                    "Swap ERG for a token on Spectrum DEX. "
-                    "The swap will be rejected if the price impact exceeds max_slippage_pct. "
-                    "Always get a quote first with get_swap_quote."
-                ),
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "token_out": {
-                            "type": "string",
-                            "description": "Token to receive (e.g. 'SigUSD')",
-                        },
-                        "amount_erg": {
-                            "type": "number",
-                            "description": "Amount of ERG to spend",
-                        },
-                        "max_slippage_pct": {
-                            "type": "number",
-                            "description": "Maximum acceptable price impact in percent (default: 1.0)",
-                        },
-                    },
-                    "required": ["token_out", "amount_erg"],
-                },
-            },
-        },
-        {
-            "type": "function",
-            "function": {
                 "name": "get_mempool_status",
                 "description": "Check for pending (unconfirmed) transactions from this wallet.",
                 "parameters": {"type": "object", "properties": {}, "required": []},

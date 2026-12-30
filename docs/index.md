@@ -6,7 +6,7 @@
 
 ## What is ergo-agent?
 
-**ergo-agent-sdk** is an open-source Python SDK that gives AI agents (Claude, GPT-4, LangChain, CrewAI) secure, autonomous access to the Ergo blockchain. Agents can read balances, fetch prices, execute DEX swaps, mint stablecoins via SigmaUSD, and bridge assets cross-chain via the Rosen Bridge. 
+**ergo-agent-sdk** is an open-source Python SDK for reading Ergo balances and prices, getting swap quotes, and preparing native transfers. Spectrum swaps, SigmaUSD mint and redeem, and Rosen bridging are unavailable until their transaction formats and receivers are verified.
 
 ## Install
 
@@ -35,9 +35,9 @@ That's it. No node required, no wallet keys, no setup. The public Explorer API i
 | Feature | Description |
 |---|---|
 | 🔍 **Read-only queries** | Balance, price, mempool — no keys needed |
-| 💱 **Spectrum DEX** | Swap quotes and orders on Spectrum Finance |
-| 🏦 **SigmaUSD Stablecoins** | Mint and redeem SigUSD and SigRSV reserves |
-| 🌉 **Rosen Bridge** | Cross-chain asset bridging out of Ergo |
+| 💱 **Spectrum DEX** | Read-only swap quotes |
+| 🏦 **SigmaUSD Stablecoins** | Read-only bank state |
+| 🌉 **Rosen Bridge** | Read-only bridge status |
 | 🏛️ **DAO Treasuries** | Draft proposals and execute multi-sig actions |
 | 📊 **Oracle prices** | Live ERG/USD from Oracle Pool v2 |
 | 🔒 **Privacy Pools** | Deposit, withdraw, and monitor ring-signature privacy pools |

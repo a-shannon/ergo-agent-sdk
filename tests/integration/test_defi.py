@@ -100,49 +100,10 @@ class TestSpectrumDEX:
             dex.close()
 
     def test_build_swap_order(self, node):
-        """Test swap order construction (does NOT submit to chain)."""
-        import httpx
-
+        """The unsupported order builder refuses before a network call."""
         dex = SpectrumDEX(node)
         try:
-            # Get a real P2PK address
-            r = httpx.get(
-                "https://api.ergoplatform.com/api/v1/blocks?limit=1",
-                timeout=15.0,
-            )
-            block_id = r.json()["items"][0]["id"]
-            r2 = httpx.get(
-                f"https://api.ergoplatform.com/api/v1/blocks/{block_id}",
-                timeout=15.0,
-            )
-            block = r2.json()
-            txs = block["block"]["blockTransactions"]
-            return_addr = None
-            for tx in txs:
-                for out in tx["outputs"]:
-                    if out.get("ergoTree", "").startswith("0008cd"):
-                        return_addr = out["address"]
-                        break
-                if return_addr:
-                    break
-
-            if return_addr is None:
-                pytest.skip("No P2PK address found in latest block")
-
-            order = dex.build_swap_order(
-                token_in="ERG",
-                token_out="SigUSD",
-                amount_erg=1.0,
-                return_address=return_addr,
-                max_slippage_pct=3.0,
-            )
-
-            assert "ergo_tree" in order
-            assert "value_nanoerg" in order
-            assert "registers" in order
-            assert "quote" in order
-            assert order["value_nanoerg"] > 0
-            assert "R4" in order["registers"]
-            assert "R5" in order["registers"]
+            with pytest.raises(RuntimeError, match="unavailable"):
+                dex.build_swap_order("ERG", "SigUSD", 1.0, "unused")
         finally:
             dex.close()
