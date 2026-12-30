@@ -10,3 +10,5 @@
 
 If you used a SigmaUSD, Rosen or Spectrum action from versions 0.2.0 through 0.3.0 in live mode, review those transactions and their outputs.
 Older versions also sent the node API key to public servers, so anyone who used a key with those versions should change it.
+
+Known limit: Spectrum quotes use a fixed 0.0 price-impact estimate and do not read pool reserves.

@@ -58,10 +58,15 @@ This example sends ERG back to the wallet's own address. It requires a funded, u
 ```python
 openai_tools = toolkit.to_openai_tools()
 anthropic_tools = toolkit.to_anthropic_tools()
+```
+
+For LangChain, install `pip install "ergo-agent-sdk[langchain]==0.3.1"` first:
+
+```python
 langchain_tools = toolkit.to_langchain_tools()
 ```
 
-The LangChain call requires the `langchain` extra. `execute_tool(name, arguments)` dispatches the SDK's supported tool names.
+`execute_tool(name, arguments)` dispatches the SDK's supported tool names.
 
 | Action | Behavior |
 | --- | --- |

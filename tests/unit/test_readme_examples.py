@@ -93,7 +93,7 @@ class RecordingClient:
 def test_readme_snippets_run_until_network(monkeypatch):
     readme = Path(__file__).resolve().parents[2] / "README.md"
     blocks = re.findall(r"```python\n(.*?)\n```", readme.read_text(encoding="utf-8"), re.S)
-    assert len(blocks) == 3
+    assert len(blocks) == 4
 
     transport = RecordingClient()
     monkeypatch.setattr(httpx, "Client", lambda **kwargs: transport)
@@ -113,14 +113,16 @@ def test_readme_snippets_run_until_network(monkeypatch):
     assert transport.calls[-1][0] == "GET"
     assert transport.calls[-1][1].startswith("http://your-node:9053/")
 
+    exec(compile(blocks[2], "README.md", "exec"), write_context)
+    assert write_context["openai_tools"]
+    assert write_context["anthropic_tools"]
+
     langchain = ModuleType("langchain_core")
     langchain_tools = ModuleType("langchain_core.tools")
     langchain_tools.tool = lambda fn: fn
     monkeypatch.setitem(sys.modules, "langchain_core", langchain)
     monkeypatch.setitem(sys.modules, "langchain_core.tools", langchain_tools)
-    exec(compile(blocks[2], "README.md", "exec"), write_context)
-    assert write_context["openai_tools"]
-    assert write_context["anthropic_tools"]
+    exec(compile(blocks[3], "README.md", "exec"), write_context)
     assert write_context["langchain_tools"]
 
 
