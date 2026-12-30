@@ -17,7 +17,7 @@ def build_langchain_tools(toolkit: ErgoToolkit) -> list[Any]:
         from langchain_core.tools import tool as lc_tool
     except ImportError:
         raise ImportError(
-            "LangChain integration requires: pip install ergo-agent-sdk[langchain]"
+            "LangChain integration requires the 'langchain' extra (langchain-core>=0.2.0)."
         ) from None
 
     @lc_tool

@@ -6,12 +6,12 @@ This creates a simple chat agent that can answer questions about the Ergo
 blockchain by calling the SDK's tools via OpenAI function calling.
 
 Requirements:
-    pip install ergo-agent[openai]
+    pip install -e ".[ergo-lib,openai]" from the repository
     export OPENAI_API_KEY=sk-...
 
 Usage:
     python examples/04_openai_agent.py "What is the current ERG price?"
-    python examples/04_openai_agent.py "Check the balance of 9f4QF8jQ..."
+    python examples/04_openai_agent.py "What is this wallet's ERG balance?"
 """
 
 import json
@@ -20,7 +20,7 @@ import sys
 try:
     from openai import OpenAI
 except ImportError:
-    print("Install OpenAI: pip install ergo-agent[openai]")
+    print('Install OpenAI: pip install -e ".[ergo-lib,openai]" from the repository')
     sys.exit(1)
 
 from ergo_agent import ErgoNode, Wallet

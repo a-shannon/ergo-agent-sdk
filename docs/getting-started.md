@@ -6,8 +6,12 @@ This guide gets you from zero to your first Ergo query in under 2 minutes.
 
 ## Installation
 
+These examples use this repository's current source.
+
 ```bash
-pip install ergo-agent
+git clone https://github.com/a-shannon/ergo-agent-sdk.git
+cd ergo-agent-sdk
+pip install -e ".[ergo-lib]"
 ```
 
 For LLM framework integration, install the extras you need:
@@ -15,25 +19,25 @@ For LLM framework integration, install the extras you need:
 === "OpenAI"
 
     ```bash
-    pip install ergo-agent[openai]
+    pip install -e ".[ergo-lib,openai]"
     ```
 
 === "Anthropic"
 
     ```bash
-    pip install ergo-agent[anthropic]
+    pip install -e ".[ergo-lib,anthropic]"
     ```
 
 === "LangChain"
 
     ```bash
-    pip install ergo-agent[langchain]
+    pip install -e ".[ergo-lib,langchain]"
     ```
 
 === "All"
 
     ```bash
-    pip install ergo-agent[all]
+    pip install -e ".[all]"
     ```
 
 ---
@@ -47,7 +51,7 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit
 
 node = ErgoNode()  # uses public API — no node required
-wallet = Wallet.read_only("9f4QF8jQSBiHrgqrCDuS3L62MY6MaBFW5UeqNqfEi1mCfmPFxVo")
+wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
 # Check balance
@@ -74,7 +78,7 @@ from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
 # Connect to your own Ergo node
 node = ErgoNode(node_url="http://localhost:9053", api_key="your-api-key")
-wallet = Wallet.from_node_wallet("9f...")
+wallet = Wallet.from_node_wallet("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")  # use your unlocked node wallet address
 
 toolkit = ErgoToolkit(
     node=node,
@@ -82,6 +86,7 @@ toolkit = ErgoToolkit(
     safety=SafetyConfig(
         max_erg_per_tx=5.0,       # hard cap per transaction
         max_erg_per_day=50.0,     # rolling 24h limit
+        allowed_contracts=["privacy_pool", wallet.address],
         rate_limit_per_hour=20,   # max 20 actions/hour
     ),
 )
@@ -106,7 +111,7 @@ Connect any LLM to the Ergo blockchain with tool/function calling.
     from ergo_agent.tools import ErgoToolkit
 
     node = ErgoNode()
-    wallet = Wallet.read_only("9f...")
+    wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
     toolkit = ErgoToolkit(node=node, wallet=wallet)
 
     # Generate OpenAI function-calling tool definitions
