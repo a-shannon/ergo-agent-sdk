@@ -42,7 +42,7 @@ The AI-facing interface. Wraps everything into LLM-compatible tool calls.
 
 | Class | Purpose |
 |---|---|
-| `ErgoToolkit` | Main entry point — 7 tools, JSON output, `execute_tool()` dispatch |
+| `ErgoToolkit` | Tool schemas and `execute_tool()` dispatch |
 | `SafetyConfig` | Per-tx limits, daily caps, rate limiting, contract whitelist |
 | `to_openai_tools()` | OpenAI function-calling schema |
 | `to_anthropic_tools()` | Anthropic tool use schema |

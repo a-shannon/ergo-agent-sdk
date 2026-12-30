@@ -1,14 +1,18 @@
+Upgrade to 0.3.1; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
+
 # Changelog
 
 ## 0.3.1 - 2026-12-30
 
-- Disabled Spectrum swap execution because its bundled order tree is incomplete.
-- Disabled SigmaUSD mint and redeem because the placeholder receiver can be spent by anyone.
-- Disabled Rosen bridging because its receiver address and lock register format are invalid.
-- Removed the experimental pool client, privacy helpers, agent tools, examples and white paper. They depended on mock contract bytes and did not provide a working pool.
-- Restricted explicit receiver lists to exact matches and corrected the package links and quick start.
+- Spectrum swap execution, SigmaUSD mint and redeem, and Rosen bridging are unavailable until their transactions are verified. The SigmaUSD receiver was a placeholder.
+- The experimental pool client, privacy helpers, agent tools, examples and white paper were removed because they used mock contract bytes.
+- `allowed_contracts=None` now raises an error. Pass `[]` only when unrestricted destinations are intended. The default list is now `["wallet"]`.
+- Explicit receiver lists must include the wallet's own address for `mint_token`. Sends to an address on a different network are refused.
+- Misleading bank and bridge constants were removed. The verified SigmaUSD oracle NFT constant remains.
+- Balance and box reads now use the configured Explorer; signing and transaction submission use the user's node. The Explorer sees addresses used in reads.
+- Read-only Spectrum quote and oracle fallback calls now reach the adapter instead of failing before a request.
+- Package links, installation examples and the source archive contents were corrected.
 
-If you used a SigmaUSD, Rosen or Spectrum action from versions 0.2.0 through 0.3.0 in live mode, review those transactions and their outputs.
-Older versions also sent the node API key to public servers, so anyone who used a key with those versions should change it.
+If you used a SigmaUSD, Rosen or Spectrum action from versions 0.2.0 through 0.3.0 in live mode, review those transactions and their outputs. Those versions also sent a configured node API key to public servers, so anyone who used such a key should change it.
 
-Known limit: Spectrum quotes use a fixed 0.0 price-impact estimate and do not read pool reserves.
+Known limits: the ERG caps exclude the 0.0011 ERG miner fee and token amounts. Spectrum quotes use a fixed 0.0 price-impact estimate and do not read pool reserves.

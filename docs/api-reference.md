@@ -85,7 +85,6 @@ Complete reference for all public classes and methods.
         - get_erg_usd_price
         - get_erg_usd_nanoerg_per_usd
         - get_oracle_box_id
-        - get_price_history
 
 ### SpectrumDEX
 

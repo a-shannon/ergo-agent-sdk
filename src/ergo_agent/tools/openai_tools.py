@@ -36,7 +36,7 @@ def build_openai_tools(toolkit: ErgoToolkit) -> list[dict[str, Any]]:
                 "name": "get_swap_quote",
                 "description": (
                     "Get a swap quote from Spectrum DEX without executing it. "
-                    "Use this to check the expected output amount and price impact before swapping."
+                    "Read-only estimate from market price; price impact is not measured."
                 ),
                 "parameters": {
                     "type": "object",

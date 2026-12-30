@@ -114,5 +114,5 @@ class SwapQuote(BaseModel):
 
     @property
     def price(self) -> float:
-        """Effective exchange rate."""
+        """Ratio of raw output units to raw input units, without decimal scaling."""
         return self.token_out_amount / self.token_in_amount if self.token_in_amount else 0.0
