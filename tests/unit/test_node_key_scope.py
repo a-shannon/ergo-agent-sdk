@@ -1,0 +1,72 @@
+"""A node API key must never be attached to a public request."""
+
+import httpx
+import pytest
+
+from ergo_agent.core.node import ErgoNode
+from ergo_agent.core.wallet import Wallet
+
+ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By"
+BOX = {"boxId": "box-id", "value": 1_000_000, "ergoTree": "10010101d17300"}
+
+
+@pytest.mark.parametrize("node_url", ["https://own-node.example:9053", "https://api.ergoplatform.com"])
+def test_public_methods_keep_key_on_own_node_only(monkeypatch, node_url):
+    seen = []
+
+    def handle(request):
+        seen.append((str(request.url), request.headers.get("api_key")))
+        path = request.url.path
+        if path.endswith("/networkState"):
+            data = {"height": 1}
+        elif path.endswith("/balance/total"):
+            data = {"confirmed": {"nanoErgs": 0, "tokens": []}}
+        elif "/boxes/unspent/" in path:
+            data = {"items": [BOX]}
+        elif path.endswith("/boxes/box-id"):
+            data = BOX
+        elif path.endswith("/transactions/tx-id"):
+            data = {"inputs": [], "outputs": []}
+        elif "/mempool/" in path or path.endswith("/transactions") and request.method == "GET":
+            data = {"items": []}
+        elif path.endswith("/script/p2sAddress"):
+            data = {"address": "script-address"}
+        elif path.endswith("/wallet/transaction/sign"):
+            data = {"id": "signed"}
+        elif request.method == "POST":
+            data = "tx-id"
+        else:
+            raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+        return httpx.Response(200, json=data)
+
+    original_client = httpx.Client
+    transport = httpx.MockTransport(handle)
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: original_client(transport=transport, **kwargs)
+    )
+    node = ErgoNode(node_url=node_url, api_key="test-key")
+    assert "api_key" not in node._client.headers
+
+    assert node.get_height() == 1
+    assert node.get_network_info()["height"] == 1
+    assert node.get_balance(ADDRESS).erg == 0
+    assert node.get_unspent_boxes(ADDRESS)
+    assert node.get_box_by_id("box-id")
+    assert node.get_boxes_by_token_id("token-id")
+    assert node.get_boxes_by_ergo_tree("tree")
+    assert node.get_transaction("tx-id")
+    assert node.get_mempool_transactions(ADDRESS) == []
+    assert node.get_transaction_history(ADDRESS) == []
+    assert node.get_oracle_pool_box("token-id")
+    assert node.submit_transaction({"id": "signed"}) == "tx-id"
+    assert node.compile_script("{ sigmaProp(true) }")["address"] == "script-address"
+    assert node.compile_script("{ sigmaProp(true) }", compile_node_url=node_url)
+    Wallet.from_node_wallet(ADDRESS).sign_transaction({"inputs": []}, node)
+    node.close()
+
+    assert len(seen) == 15
+    for url, key in seen:
+        if url.startswith("https://own-node.example:9053/") and "/script/" not in url:
+            assert key == "test-key"
+        else:
+            assert key is None

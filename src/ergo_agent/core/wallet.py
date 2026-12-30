@@ -134,6 +134,7 @@ class Wallet:
         response = node._client.post(
             f"{node.node_url}/wallet/transaction/sign",
             json={"tx": unsigned_tx},
+            headers=node._node_headers(),
         )
         if response.status_code != 200:
             raise WalletError(f"Node signing failed: {response.text}")

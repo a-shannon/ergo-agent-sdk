@@ -48,10 +48,16 @@ class ErgoNode:
     ) -> None:
         self.node_url = node_url.rstrip("/")
         self.explorer_url = explorer_url.rstrip("/")
-        headers: dict[str, str] = {"Content-Type": "application/json"}
-        if api_key:
-            headers["api_key"] = api_key
-        self._client = httpx.Client(headers=headers, timeout=timeout)
+        self._api_key = api_key
+        self._client = httpx.Client(
+            headers={"Content-Type": "application/json"}, timeout=timeout
+        )
+
+    def _node_headers(self) -> dict[str, str]:
+        """Use the configured key only for the user's own node endpoint."""
+        if self._api_key and self.node_url != PUBLIC_NODE_URL:
+            return {"api_key": self._api_key}
+        return {}
 
     # ------------------------------------------------------------------
     # Chain info
@@ -177,6 +183,7 @@ class ErgoNode:
         response = self._client.post(
             f"{self.node_url}/api/v1/transactions",
             json=signed_tx,
+            headers=self._node_headers(),
         )
         if response.status_code != 200:
             raise ErgoNodeError(
@@ -241,7 +248,7 @@ class ErgoNode:
 
     def _get(self, path: str) -> Any:
         url = f"{self.node_url}{path}"
-        response = self._client.get(url)
+        response = self._client.get(url, headers=self._node_headers())
         if response.status_code != 200:
             raise ErgoNodeError(f"API error {response.status_code} for {url}: {response.text}")
         return response.json()
