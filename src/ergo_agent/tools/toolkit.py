@@ -100,7 +100,12 @@ class ErgoToolkit:
         """
         try:
             price = self._oracle.get_erg_usd_price()
-            if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
+            if (
+                isinstance(price, bool)
+                or not isinstance(price, (int, float))
+                or not math.isfinite(price)
+                or round(price, 4) <= 0
+            ):
                 raise ValueError(f"Invalid oracle price: {price!r}")
             return {
                 "erg_usd": round(price, 4),
@@ -119,7 +124,7 @@ class ErgoToolkit:
                 isinstance(dex_price, bool)
                 or not isinstance(dex_price, (int, float))
                 or not math.isfinite(dex_price)
-                or dex_price <= 0
+                or round(dex_price, 4) <= 0
             ):
                 raise ErgoNodeError(
                     f"Could not read ERG/USD price from oracle ({e}) or Spectrum DEX."

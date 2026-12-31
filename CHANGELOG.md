@@ -7,6 +7,7 @@ Upgrade to 0.3.3; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
 - `get_transaction_status` returns `"pending"` with `block_id` and `inclusion_height` (never `"not_found"`) when a transaction is included in the newest block at 0 confirmations, eliminating a one-block `not_found` window between mempool and 1 confirmation.
 - `get_erg_price` raises `ErgoNodeError` (and `execute_tool("get_erg_price", {})` returns `{"error": ...}`) when both the on-chain oracle and Spectrum DEX fail or return a non-positive price, instead of returning `0.0`.
 - `get_wallet_balance` now includes exact integer `erg_nanoerg` alongside `erg`, and `get_safety_status` rounds `daily_erg_spent` and `daily_erg_remaining` to 9 decimals (exact to 1 nanoERG).
+- A negative `inclusionHeight` from the server is ignored, so such a transaction is no longer reported as `"confirmed"`.
 - The README documents the four read tools that contact third-party public APIs (`api.spectrum.fi`, `api.tokenjay.app`, `api.llama.fi`), `SafetyViolation` on refused direct sends, `block_id`/`inclusion_height` status fields, and `node.get_balance(address).erg_nanoerg`.
 
 ## 0.3.2 - 2026-12-31

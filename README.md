@@ -25,7 +25,7 @@ price = toolkit.get_erg_price()
 quote = toolkit.get_swap_quote(token_in="ERG", token_out="SigUSD", amount_erg=1.0)
 ```
 
-These calls read public data and need a network connection when run. Four read tools contact third-party public APIs even when `ErgoNode` points to a private network: `get_erg_price` (falls back to `api.spectrum.fi` if the on-chain oracle box is missing), `get_swap_quote` (`api.spectrum.fi`), `get_sigmausd_state` (`api.tokenjay.app`), and `get_rosen_bridge_status` (`api.llama.fi`). To read another address's exact balance in nanoERG, use `node.get_balance(address).erg_nanoerg`.
+These calls read public data and need a network connection when run. Four read tools contact third-party public APIs even when `ErgoNode` points to a private network: `get_erg_price` (falls back to `api.spectrum.fi` whenever the on-chain oracle price cannot be read or is not a positive number), `get_swap_quote` (`api.spectrum.fi`), `get_sigmausd_state` (`api.tokenjay.app`), and `get_rosen_bridge_status` (`api.llama.fi`). To read another address's exact balance in nanoERG, use `node.get_balance(address).erg_nanoerg`.
 
 ## Node wallet quick start
 
@@ -65,7 +65,7 @@ This example sends ERG back to the wallet's own address. It requires a funded, u
 - **Refused direct calls**: `toolkit.send_funds` and `toolkit.mint_token` raise `SafetyViolation` (import from `ergo_agent.tools`) when a limit or receiver rule blocks a payment.
 - **`state_file`** keeps the counters for the day and the hour. Without it they start at zero when the program restarts. Programs which pay from the same wallet should use the same file: then they share the limits, also when two of them pay at the same moment. A second file with the ending `.lock` appears next to it.
 - **Several payments within one block** work: the next one spends the change of the one that still waits. Money from others can be spent when it is in a block. If the first is lost, the later ones are lost with it, so check each of them.
-- **Confirmations and no clear answer from the node**: `get_transaction_status` returns `"pending"` (with `block_id` and `inclusion_height` once included in the latest block at 0 confirmations), `"confirmed"` at 1 or more confirmations, or `"not_found"` (which does not prove a transaction was never sent; check again before retrying). If the node response to `send_funds` is lost, it raises `SubmissionUnknown` (import from `ergo_agent.core`) with the `tx_id`, and the payment counts for the limits.
+- **Confirmations and no clear answer from the node**: `get_transaction_status` returns `"pending"` (with `block_id` and `inclusion_height` once included in the latest block at 0 confirmations), `"confirmed"` at 1 or more confirmations, or `"not_found"` (which does not prove a transaction was never sent; check again before retrying). If the node gives no clear answer to `send_funds`, it raises `SubmissionUnknown` (import from `ergo_agent.core`) with the `tx_id`, and the payment counts for the limits. It may be on its way, so check `get_transaction_status` before you pay again.
 
 ## Agent tools
 

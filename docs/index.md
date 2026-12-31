@@ -25,7 +25,7 @@ wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
 print(toolkit.get_erg_price())       # -> {"erg_usd": 0.31, "source": "Ergo Oracle Pool v2", ...}
-print(toolkit.get_wallet_balance())  # -> {"address": "9i...", "erg": 1.2345, "tokens": [...], "summary": "ERG: 1.2345"}
+print(toolkit.get_wallet_balance())  # -> {"address": "9i...", "erg": 1.2345, "erg_nanoerg": 1234500000, "tokens": [...], "summary": "ERG: 1.2345"}
 ```
 
 That's it. No node required, no wallet keys, no setup. The public Explorer API is used by default.
