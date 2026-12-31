@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ergo_agent.core.address import address_to_ergo_tree
 from ergo_agent.core.models import NANOERG_PER_ERG, Balance, Box, Token, Transaction
 
 # Public mainnet endpoints
@@ -79,10 +80,12 @@ class ErgoNode:
         except ValueError:
             return ""
 
+    def _is_own_node(self) -> bool:
+        return bool(self._node_host()) and self._node_host() not in _PUBLIC_NODE_HOSTS
+
     def _node_headers(self) -> dict[str, str]:
         """Use the configured key only for the user's own node endpoint."""
-        host = self._node_host()
-        if self._api_key and host and host not in _PUBLIC_NODE_HOSTS:
+        if self._api_key and self._is_own_node():
             return {"api_key": self._api_key}
         return {}
 
@@ -135,6 +138,34 @@ class ErgoNode:
         """Return unspent boxes (UTXOs) for an address."""
         data = self._get(f"/api/v1/boxes/unspent/byAddress/{address}?limit={limit}")
         return [self._parse_box(b) for b in data.get("items", [])]
+
+    def get_spendable_boxes(self, address: str, limit: int = 50) -> list[Box]:
+        """
+        Return the boxes that an address can spend now.
+
+        Your own node also knows the payments which still wait for a block. Their inputs are
+        left out and their change is added, so a wallet can pay several times within one block.
+        Money from others counts when it is in a block: until then they can take it back.
+        """
+        boxes = {b.box_id: b for b in self.get_unspent_boxes(address, limit)}
+        if self._is_own_node():
+            tree = address_to_ergo_tree(address)
+            response = self._client.post(
+                f"{self.node_url}/transactions/unconfirmed/byErgoTree?limit=100",
+                json=tree, headers=self._node_headers(),
+            )
+            waiting = response.json() if response.status_code == 200 else []
+            received = [[o for o in tx["outputs"] if o["ergoTree"] == tree] for tx in waiting]
+            spent = [{i["boxId"] for i in tx["inputs"]} for tx in waiting]
+            ours = boxes.keys() | {o["boxId"] for outputs in received for o in outputs}
+            for outputs, inputs in zip(received, spent, strict=True):
+                if inputs & ours:  # only we can spend our boxes, so this is our payment
+                    for output in outputs:
+                        change = self._parse_box(output).model_copy(update={"confirmed": False})
+                        boxes.setdefault(change.box_id, change)
+            for box_id in set().union(*spent):
+                boxes.pop(box_id, None)
+        return list(boxes.values())
 
     def get_box_by_id(self, box_id: str) -> Box:
         """Return a specific box by ID."""
@@ -202,7 +233,7 @@ class ErgoNode:
             ErgoNodeError: the transaction was refused or could not be sent
         """
         tx_id = str(signed_tx.get("id"))
-        own_node = bool(self._node_host()) and self._node_host() not in _PUBLIC_NODE_HOSTS
+        own_node = self._is_own_node()
         url = (
             f"{self.node_url}/transactions" if own_node
             else f"{self.explorer_url}/api/v1/mempool/transactions/submit"

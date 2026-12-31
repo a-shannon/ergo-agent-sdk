@@ -32,7 +32,7 @@ class MockNode:
     def get_height(self) -> int:
         return self._height
 
-    def get_unspent_boxes(self, address: str, limit: int = 50) -> list[Box]:
+    def get_spendable_boxes(self, address: str, limit: int = 50) -> list[Box]:
         return self._unspent
 
     def get_box_by_id(self, box_id: str) -> Box | None:

@@ -252,7 +252,7 @@ class TransactionBuilder:
                 remaining_tokens[t_id] = diff
 
         if remaining_erg > 0 or remaining_tokens:
-            available_boxes = self._node.get_unspent_boxes(self._wallet.address)
+            available_boxes = self._node.get_spendable_boxes(self._wallet.address)
             if not available_boxes:
                 raise TransactionBuilderError(
                     f"No unspent boxes found for address {self._wallet.address}."
@@ -374,8 +374,9 @@ class TransactionBuilder:
         total_erg = 0
         total_tokens: dict[str, int] = {}
 
-        # Sort boxes by ERG value descending for simple selection
-        for box in sorted(available_boxes, key=lambda b: b.value, reverse=True):
+        # Boxes in blocks first, then by ERG value descending: a payment with the change of a
+        # waiting one gets lost together with it
+        for box in sorted(available_boxes, key=lambda b: (b.confirmed, b.value), reverse=True):
             # Check if we still need anything
             erg_satisfied = total_erg >= amount_needed_erg
             tokens_satisfied = all(total_tokens.get(t_id, 0) >= needed for t_id, needed in tokens_needed.items())

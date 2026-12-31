@@ -36,6 +36,7 @@ class Box(BaseModel):
     transaction_id: str | None = None
     tokens: list[Token] = Field(default_factory=list)
     additional_registers: dict[str, Any] = Field(default_factory=dict)
+    confirmed: bool = True  # False: the change of a payment which still waits for a block
 
     @property
     def value_erg(self) -> float:

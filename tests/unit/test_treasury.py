@@ -9,7 +9,7 @@ class MockNode:
     node_url = "http://mock"
     def get_height(self): return 1000000
     def get_box_by_id(self, box_id): return None
-    def get_unspent_boxes(self, address):
+    def get_spendable_boxes(self, address):
         mock_box = MagicMock()
         mock_box.box_id = "test_wallet_box"
         mock_box.value = 1000 * 10**9 # 1000 ERG
