@@ -62,7 +62,8 @@ class RecordingClient:
         raise NetworkNeeded(url)
 
 
-def test_readme_snippets_run_until_network(monkeypatch):
+def test_readme_snippets_run_until_network(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     readme = Path(__file__).resolve().parents[2] / "README.md"
     blocks = re.findall(r"```python\n(.*?)\n```", readme.read_text(encoding="utf-8"), re.S)
     assert len(blocks) == 5

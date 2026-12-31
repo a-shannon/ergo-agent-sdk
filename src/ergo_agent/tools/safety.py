@@ -9,11 +9,29 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from typing import IO
 
 from ergo_agent.core.address import is_p2pk_address
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock_file(file: IO[bytes], unlock: bool = False) -> None:
+        file.seek(0)
+        msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK if unlock else msvcrt.LK_LOCK, 1)
+else:
+    import fcntl
+
+    def _lock_file(file: IO[bytes], unlock: bool = False) -> None:
+        fcntl.flock(file, fcntl.LOCK_UN if unlock else fcntl.LOCK_EX)
+
+_threads = threading.RLock()
 
 # Retain old protocol names as allowlist selectors for existing configurations.
 # The wallet selector keeps the default limited to P2PK receivers.
@@ -52,10 +70,31 @@ class SafetyConfig:
     # Internal tracking (not user-facing)
     _action_timestamps: deque = field(default_factory=deque, repr=False)
     _daily_spend_log: list[tuple[float, float]] = field(default_factory=list, repr=False)  # (timestamp, erg)
+    _has_file: bool = field(default=False, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         self._validate_allowed_contracts()
-        self._load()
+        with self._alone():
+            self._load()
+
+    @contextmanager
+    def _alone(self) -> Iterator[None]:
+        """Keep other threads, and other programs with the same file, away from the counters."""
+        with _threads:
+            if not self.state_file or self._has_file:
+                yield
+                return
+            try:
+                with open(f"{self.state_file}.lock", "ab") as file:
+                    _lock_file(file)
+                    self._has_file = True
+                    try:
+                        yield
+                    finally:
+                        self._has_file = False
+                        _lock_file(file, unlock=True)
+            except OSError as e:
+                raise SafetyViolation(f"The limits in {self.state_file} can not be used: {e}") from e
 
     def _load(self) -> None:
         """Read the counters, also those of other programs with the same file, and drop old entries."""
@@ -65,7 +104,7 @@ class SafetyConfig:
                     state = json.load(f)
                 self._action_timestamps = deque(float(ts) for ts in state["actions"])
                 self._daily_spend_log = [(float(ts), float(erg)) for ts, erg in state["spent"]]
-            except (OSError, ValueError, TypeError, KeyError) as e:
+            except (ValueError, TypeError, KeyError) as e:
                 raise SafetyViolation(
                     f"The limits in {self.state_file} can not be read ({type(e).__name__}). "
                     "Repair the file, or delete it if nothing was paid in the last 24 hours."
@@ -81,14 +120,11 @@ class SafetyConfig:
             return
         state = {"actions": list(self._action_timestamps), "spent": self._daily_spend_log}
         temporary = f"{self.state_file}.{os.getpid()}.tmp"
-        try:
-            with open(temporary, "w", encoding="utf-8") as f:
-                json.dump(state, f)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(temporary, self.state_file)
-        except OSError as e:
-            raise SafetyViolation(f"The limits in {self.state_file} can not be written: {e}") from e
+        with open(temporary, "w", encoding="utf-8") as f:
+            json.dump(state, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, self.state_file)
 
     def _validate_allowed_contracts(self) -> None:
         if self.allowed_contracts is None:
@@ -145,42 +181,56 @@ class SafetyConfig:
 
     def validate_rate_limit(self) -> None:
         """Check that the agent hasn't exceeded the hourly action rate."""
-        self._load()
-        if len(self._action_timestamps) >= self.rate_limit_per_hour:
+        with self._alone():
+            self._load()
+            actions = len(self._action_timestamps)
+        if actions >= self.rate_limit_per_hour:
             raise SafetyViolation(
                 f"Rate limit exceeded: {self.rate_limit_per_hour} actions/hour."
             )
 
+    def reserve(self, amount_erg: float, destination: str) -> float:
+        """Check the limits and record the action in one step. Returns its timestamp."""
+        with self._alone():
+            self.validate_rate_limit()
+            self.validate_send(amount_erg, destination)
+            return self.record_action(amount_erg)
+
     def record_action(self, erg_spent: float = 0.0) -> float:
         """Record an action for rate limiting and daily spend tracking. Returns its timestamp."""
-        self._load()
-        now = time.time()
-        self._action_timestamps.append(now)
-        if erg_spent > 0:
-            self._daily_spend_log.append((now, erg_spent))
-        self._save()
-        return now
+        with self._alone():
+            self._load()
+            now = time.time()
+            self._action_timestamps.append(now)
+            if erg_spent > 0:
+                self._daily_spend_log.append((now, erg_spent))
+            self._save()
+            return now
 
     def forget_action(self, recorded_at: float, erg_spent: float = 0.0) -> None:
         """Take back a recorded action which the node refused."""
-        self._load()
-        self._action_timestamps.remove(recorded_at)
-        if erg_spent > 0:
-            self._daily_spend_log.remove((recorded_at, erg_spent))
-        self._save()
+        with self._alone():
+            self._load()
+            if recorded_at in self._action_timestamps:
+                self._action_timestamps.remove(recorded_at)
+            if (recorded_at, erg_spent) in self._daily_spend_log:
+                self._daily_spend_log.remove((recorded_at, erg_spent))
+            self._save()
 
     def get_status(self) -> dict[str, float | int | bool]:
         """Return current safety status for agent awareness."""
-        spent = self._get_daily_total()
+        with self._alone():
+            spent, actions = self._get_daily_total(), len(self._action_timestamps)
         return {
             "daily_erg_spent": spent,
             "daily_erg_remaining": max(0.0, self.max_erg_per_day - spent),
-            "actions_last_hour": len(self._action_timestamps),
-            "actions_remaining_this_hour": max(0, self.rate_limit_per_hour - len(self._action_timestamps)),
+            "actions_last_hour": actions,
+            "actions_remaining_this_hour": max(0, self.rate_limit_per_hour - actions),
             "dry_run": self.dry_run,
         }
 
     def _get_daily_total(self) -> float:
         """Sum ERG spent in the last 24 hours."""
-        self._load()
-        return sum(erg for _, erg in self._daily_spend_log)
+        with self._alone():
+            self._load()
+            return sum(erg for _, erg in self._daily_spend_log)

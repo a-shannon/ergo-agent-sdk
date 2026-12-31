@@ -214,9 +214,12 @@ class ErgoToolkit:
     # State-changing actions (validated by safety layer)
     # ------------------------------------------------------------------
 
-    def _submit(self, signed_tx: dict[str, Any], erg_spent: float) -> str:
-        """Count the payment before it is sent, so that a lost answer can not hide it from the limits."""
-        recorded_at = self._safety.record_action(erg_spent=erg_spent)
+    def _submit(self, signed_tx: dict[str, Any], erg_spent: float, to: str) -> str:
+        """
+        Check the limits again and count the payment before it is sent, so that neither a payment
+        at the same moment nor a lost answer can hide it from the limits.
+        """
+        recorded_at = self._safety.reserve(erg_spent, to)
         try:
             return self._node.submit_transaction(signed_tx)
         except SubmissionUnknown:
@@ -254,7 +257,7 @@ class ErgoToolkit:
         from ergo_agent.core.builder import TransactionBuilder
         tx = TransactionBuilder(self._node, self._wallet).send_funds(to, amount_erg, tokens).build()
         signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._submit(signed, amount_erg)
+        tx_id = self._submit(signed, amount_erg, to)
         logger.info(f"Sent {amount_erg} ERG and {len(tokens)} tokens to {to} — tx: {tx_id}")
         return {"status": "submitted", "tx_id": tx_id, "amount_erg": amount_erg, "tokens": tokens, "to": to}
 
@@ -306,7 +309,7 @@ class ErgoToolkit:
         ).build()
 
         signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._submit(signed, (MIN_BOX_VALUE_NANOERG * 2) / NANOERG_PER_ERG)
+        tx_id = self._submit(signed, (MIN_BOX_VALUE_NANOERG * 2) / NANOERG_PER_ERG, self._wallet.address)
 
         # In Ergo, token ID is exactly the first input's boxId
         new_token_id = tx["inputs"][0]["boxId"]

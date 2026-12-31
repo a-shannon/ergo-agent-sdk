@@ -126,6 +126,23 @@ def test_payment_without_a_connection_does_not_count(toolkit_for):
     assert toolkit.get_safety_status()["daily_erg_spent"] == 0
 
 
+def test_a_payment_which_another_one_overtakes_is_checked_again(toolkit_for):
+    asked = []
+    with node_which(lambda handler: (asked.append(1), send(200, json.dumps(TX_ID).encode())(handler))) as node:
+        toolkit = toolkit_for(node)
+
+        def sign(*_):
+            toolkit._wallet.sign_transaction.side_effect = None
+            toolkit.send_funds(ADDRESS, 2.0)
+            return {"id": TX_ID}
+
+        toolkit._wallet.sign_transaction.side_effect = sign
+        with pytest.raises(SafetyViolation, match="daily limit"):
+            toolkit.send_funds(ADDRESS, 2.0)
+    assert asked == [1]
+    assert toolkit.get_safety_status()["daily_erg_spent"] == 2.0
+
+
 def test_accepted_payment_and_mint_count_once(toolkit_for):
     with node_which(send(200, json.dumps(TX_ID).encode())) as node:
         toolkit = toolkit_for(node)
