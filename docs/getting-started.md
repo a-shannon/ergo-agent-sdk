@@ -7,7 +7,7 @@ This guide gets you from zero to your first Ergo query in under 2 minutes.
 ## Installation
 
 ```bash
-pip install "ergo-agent-sdk==0.3.2"
+pip install "ergo-agent-sdk==0.3.3"
 ```
 
 For LLM framework integration, install the extras you need:
@@ -15,25 +15,25 @@ For LLM framework integration, install the extras you need:
 === "OpenAI"
 
     ```bash
-    pip install "ergo-agent-sdk[openai]==0.3.2"
+    pip install "ergo-agent-sdk[openai]==0.3.3"
     ```
 
 === "Anthropic"
 
     ```bash
-    pip install "ergo-agent-sdk[anthropic]==0.3.2"
+    pip install "ergo-agent-sdk[anthropic]==0.3.3"
     ```
 
 === "LangChain"
 
     ```bash
-    pip install "ergo-agent-sdk[langchain]==0.3.2"
+    pip install "ergo-agent-sdk[langchain]==0.3.3"
     ```
 
 === "All"
 
     ```bash
-    pip install "ergo-agent-sdk[all]==0.3.2"
+    pip install "ergo-agent-sdk[all]==0.3.3"
     ```
 
 ---

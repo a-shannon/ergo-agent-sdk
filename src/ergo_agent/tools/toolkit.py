@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from typing import Any
 
 from ergo_agent.core.address import is_mainnet_address, validate_address
@@ -72,12 +73,13 @@ class ErgoToolkit:
         Get the current ERG and token balance of the agent's wallet.
 
         Returns:
-            dict with 'erg' (float), 'tokens' (list), and 'summary' (str)
+            dict with 'erg' (float), 'erg_nanoerg' (int), 'tokens' (list), and 'summary' (str)
         """
         balance = self._node.get_balance(self._wallet.address)
         return {
             "address": balance.address,
             "erg": balance.erg,
+            "erg_nanoerg": balance.erg_nanoerg,
             "tokens": [
                 {
                     "token_id": t.token_id,
@@ -91,21 +93,37 @@ class ErgoToolkit:
 
     def get_erg_price(self) -> dict[str, Any]:
         """
-        Get the current ERG/USD price from the Ergo Oracle Pool.
+        Get the current ERG/USD price from the Ergo Oracle Pool, falling back to Spectrum DEX.
 
         Returns:
             dict with 'erg_usd' (float) and 'source' (str)
         """
         try:
             price = self._oracle.get_erg_usd_price()
+            if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
+                raise ValueError(f"Invalid oracle price: {price!r}")
             return {
                 "erg_usd": round(price, 4),
                 "source": "Ergo Oracle Pool v2",
-                "note": "On-chain oracle — live price from independent oracle operators",
+                "note": "On-chain oracle: live price from independent oracle operators",
             }
         except Exception as e:
             # Fallback to DEX spot price
-            dex_price = self._spectrum.get_erg_price_in_sigusd()
+            try:
+                dex_price = self._spectrum.get_erg_price_in_sigusd()
+            except Exception as dex_err:
+                raise ErgoNodeError(
+                    f"Could not read ERG/USD price from oracle ({e}) or Spectrum DEX ({dex_err})."
+                ) from dex_err
+            if (
+                isinstance(dex_price, bool)
+                or not isinstance(dex_price, (int, float))
+                or not math.isfinite(dex_price)
+                or dex_price <= 0
+            ):
+                raise ErgoNodeError(
+                    f"Could not read ERG/USD price from oracle ({e}) or Spectrum DEX."
+                ) from e
             return {
                 "erg_usd": round(dex_price, 4),
                 "source": "Spectrum DEX spot price",
@@ -164,7 +182,8 @@ class ErgoToolkit:
             tx_id: Transaction ID, for example from send_funds()
 
         Returns:
-            dict with 'status' ("confirmed", "pending" or "not_found") and 'confirmations'
+            dict with 'status' ("confirmed", "pending" or "not_found"), 'confirmations',
+            and (when included in a block) 'block_id' and 'inclusion_height'
         """
         for _ in range(2):  # the transaction can get into a block between the two questions
             try:
@@ -178,6 +197,20 @@ class ErgoToolkit:
                         "confirmations": tx.confirmations,
                         "inclusion_height": tx.inclusion_height,
                         "block_id": tx.block_id,
+                    }
+                if (
+                    tx.tx_id == tx_id
+                    and tx.block_id
+                    and type(tx.inclusion_height) is int
+                    and tx.inclusion_height >= 0
+                ):
+                    return {
+                        "tx_id": tx_id,
+                        "status": "pending",
+                        "confirmations": 0,
+                        "inclusion_height": tx.inclusion_height,
+                        "block_id": tx.block_id,
+                        "note": "Included in the latest block at 0 confirmations; wait for at least 1 confirmation.",
                     }
             except ErgoNodeError as e:
                 if e.status_code != 404:

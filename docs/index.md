@@ -6,12 +6,12 @@
 
 ## What is ergo-agent-sdk?
 
-**ergo-agent-sdk** reads wallet balances and prices, builds native transactions, and offers agent tool schemas. Spectrum execution, SigmaUSD mint and redeem, and Rosen bridging are unavailable in 0.3.2.
+**ergo-agent-sdk** reads wallet balances and prices, builds native transactions, and offers agent tool schemas. Spectrum execution, SigmaUSD mint and redeem, and Rosen bridging are unavailable in 0.3.3.
 
 ## Install
 
 ```bash
-pip install "ergo-agent-sdk==0.3.2"
+pip install "ergo-agent-sdk==0.3.3"
 ```
 
 ## 5-Line Quickstart

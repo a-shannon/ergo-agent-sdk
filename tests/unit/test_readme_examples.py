@@ -23,7 +23,7 @@ DISABLED_ACTIONS = frozenset({
 def test_readme_python_calls():
     readme = Path(__file__).resolve().parents[2] / "README.md"
     readme_text = readme.read_text(encoding="utf-8")
-    assert 'pip install "ergo-agent-sdk==0.3.2"' in readme_text
+    assert 'pip install "ergo-agent-sdk==0.3.3"' in readme_text
     blocks = re.findall(r"```python\n(.*?)\n```", readme_text, re.S)
     assert len(blocks) == 5
     wallet_addresses = 0

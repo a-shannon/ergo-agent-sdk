@@ -5,10 +5,10 @@ Python tools for reading Ergo data, building native transactions, and exposing s
 ## Install
 
 ```bash
-pip install "ergo-agent-sdk==0.3.2"
+pip install "ergo-agent-sdk==0.3.3"
 ```
 
-Install a framework extra only if you use it, for example `pip install "ergo-agent-sdk[langchain]==0.3.2"`.
+Install a framework extra only if you use it, for example `pip install "ergo-agent-sdk[langchain]==0.3.3"`.
 
 ## Read-only quick start
 
@@ -20,12 +20,12 @@ node = ErgoNode()
 wallet = Wallet.read_only("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(node=node, wallet=wallet)
 
-balance = toolkit.get_wallet_balance()
+balance = toolkit.get_wallet_balance()  # includes exact "erg_nanoerg"
 price = toolkit.get_erg_price()
 quote = toolkit.get_swap_quote(token_in="ERG", token_out="SigUSD", amount_erg=1.0)
 ```
 
-These three calls read public data. They need a network connection when run.
+These calls read public data and need a network connection when run. Four read tools contact third-party public APIs even when `ErgoNode` points to a private network: `get_erg_price` (falls back to `api.spectrum.fi` if the on-chain oracle box is missing), `get_swap_quote` (`api.spectrum.fi`), `get_sigmausd_state` (`api.tokenjay.app`), and `get_rosen_bridge_status` (`api.llama.fi`). To read another address's exact balance in nanoERG, use `node.get_balance(address).erg_nanoerg`.
 
 ## Node wallet quick start
 
@@ -55,16 +55,17 @@ toolkit = ErgoToolkit(
 
 payment = toolkit.send_funds(to=wallet.address, amount_erg=1.5)
 status = toolkit.get_transaction_status(payment["tx_id"])
-print(status["status"], status["confirmations"])  # "pending" 0, later "confirmed" 1
+print(status["status"], status["confirmations"], status.get("block_id"), status.get("inclusion_height"))
 ```
 
 This example sends ERG back to the wallet's own address. It requires a funded, unlocked node wallet and submits a transaction when run.
 
 - **`explorer_url`**: balances and boxes are read from this Explorer, which sees your addresses. Your node signs, submits, and is queried for its own pending transactions when building consecutive payments. The default knows mainnet only. For testnet use `https://api-testnet.ergoplatform.com`, for a private network your own Explorer.
-- **`allowed_contracts`** is the list of receivers. With `["9f..."]` payments go only to this address, and the change returns to your wallet. Without this setting every valid P2PK wallet address is allowed, with `[]` every address. `mint_token` pays to your own wallet, so its address has to be in the list.
+- **`allowed_contracts`** is the list of receivers. With `["9f..."]` payments go only to this address, and the change returns to your wallet. Without this setting every valid P2PK wallet address is allowed, with `[]` every address. `mint_token` pays to your own wallet, so its address has to be in the list. `rate_limit_per_hour` defaults to `20` and may be omitted.
+- **Refused direct calls**: `toolkit.send_funds` and `toolkit.mint_token` raise `SafetyViolation` (import from `ergo_agent.tools`) when a limit or receiver rule blocks a payment.
 - **`state_file`** keeps the counters for the day and the hour. Without it they start at zero when the program restarts. Programs which pay from the same wallet should use the same file: then they share the limits, also when two of them pay at the same moment. A second file with the ending `.lock` appears next to it.
 - **Several payments within one block** work: the next one spends the change of the one that still waits. Money from others can be spent when it is in a block. If the first is lost, the later ones are lost with it, so check each of them.
-- **No clear answer from the node**: `send_funds` raises `SubmissionUnknown` (import from `ergo_agent.core`) with the `tx_id`, and the payment counts for the limits. It may be on its way, so check `get_transaction_status` before you pay again.
+- **Confirmations and no clear answer from the node**: `get_transaction_status` returns `"pending"` (with `block_id` and `inclusion_height` once included in the latest block at 0 confirmations), `"confirmed"` at 1 or more confirmations, or `"not_found"` (which does not prove a transaction was never sent; check again before retrying). If the node response to `send_funds` is lost, it raises `SubmissionUnknown` (import from `ergo_agent.core`) with the `tx_id`, and the payment counts for the limits.
 
 ## Agent tools
 
@@ -73,7 +74,7 @@ openai_tools = toolkit.to_openai_tools()
 anthropic_tools = toolkit.to_anthropic_tools()
 ```
 
-For LangChain, install `pip install "ergo-agent-sdk[langchain]==0.3.2"` first:
+For LangChain, install `pip install "ergo-agent-sdk[langchain]==0.3.3"` first:
 
 ```python
 langchain_tools = toolkit.to_langchain_tools()

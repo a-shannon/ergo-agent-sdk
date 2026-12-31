@@ -406,7 +406,7 @@ class ErgoNode:
         raw_block_id = data.get("blockId")
         block_id = raw_block_id if isinstance(raw_block_id, str) and raw_block_id else None
         raw_height = data.get("inclusionHeight")
-        inclusion_height = raw_height if type(raw_height) is int else None
+        inclusion_height = raw_height if type(raw_height) is int and raw_height >= 0 else None
         raw_confs = data.get("numConfirmations")
         confirmations = raw_confs if type(raw_confs) is int and raw_confs >= 0 else 0
         inputs = data["inputs"] if isinstance(data.get("inputs"), list) else []

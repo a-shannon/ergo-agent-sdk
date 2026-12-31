@@ -284,8 +284,8 @@ class SafetyConfig:
         with self._alone():
             spent, actions = self._get_daily_total(), len(self._action_timestamps)
         return {
-            "daily_erg_spent": spent,
-            "daily_erg_remaining": max(0.0, self.max_erg_per_day - spent),
+            "daily_erg_spent": round(spent, 9),
+            "daily_erg_remaining": round(max(0.0, self.max_erg_per_day - spent), 9),
             "actions_last_hour": actions,
             "actions_remaining_this_hour": max(0, self.rate_limit_per_hour - actions),
             "dry_run": self.dry_run,
