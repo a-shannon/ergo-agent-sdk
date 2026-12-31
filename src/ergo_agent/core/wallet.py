@@ -138,7 +138,13 @@ class Wallet:
         )
         if response.status_code != 200:
             raise WalletError(f"Node signing failed: {response.text}")
-        return response.json()
+        try:
+            signed = response.json()
+        except ValueError as e:
+            raise WalletError(f"Node signing returned unreadable JSON: {response.text}") from e
+        if not isinstance(signed, dict) or not isinstance(signed.get("id"), str) or not signed["id"].strip():
+            raise WalletError(f"Node signing returned an unexpected transaction payload: {signed!r}")
+        return signed
 
     # ------------------------------------------------------------------
     # Display

@@ -221,6 +221,7 @@ class TransactionBuilder:
 
         # --- Resolve explicit inputs ---
         input_entries: list[dict[str, Any]] = []
+        selected_inputs: list[Box] = []
         total_input_erg = 0
         total_input_tokens: dict[str, int] = {}
         explicit_box_ids: set[str] = set()
@@ -238,6 +239,7 @@ class TransactionBuilder:
                 "boxId": box.box_id,
                 "extension": ei["extension"],
             })
+            selected_inputs.append(box)
             total_input_erg += box.value
             for t in box.tokens:
                 total_input_tokens[t.token_id] = total_input_tokens.get(t.token_id, 0) + t.amount
@@ -251,8 +253,13 @@ class TransactionBuilder:
             if diff > 0:
                 remaining_tokens[t_id] = diff
 
+        get_boxes = getattr(self._node, "get_spendable_boxes", None) or self._node.get_unspent_boxes
+        wallet_boxes_fetched = False
+        unused_boxes: list[Box] = []
+
         if remaining_erg > 0 or remaining_tokens:
-            available_boxes = self._node.get_spendable_boxes(self._wallet.address)
+            available_boxes = get_boxes(self._wallet.address)
+            wallet_boxes_fetched = True
             if not available_boxes:
                 raise TransactionBuilderError(
                     f"No unspent boxes found for address {self._wallet.address}."
@@ -262,11 +269,14 @@ class TransactionBuilder:
                 b for b in available_boxes if b.box_id not in explicit_box_ids
             ]
             selected, sel_erg, sel_tokens = self._select_boxes(available_boxes, remaining_erg, remaining_tokens)
+            selected_ids = {b.box_id for b in selected}
+            unused_boxes = [b for b in available_boxes if b.box_id not in selected_ids]
             for b in selected:
                 input_entries.append({
                     "boxId": b.box_id,
                     "extension": {},
                 })
+                selected_inputs.append(b)
             total_input_erg += sel_erg
             for t_id, amt in sel_tokens.items():
                 total_input_tokens[t_id] = total_input_tokens.get(t_id, 0) + amt
@@ -287,8 +297,50 @@ class TransactionBuilder:
             if change > 0:
                 change_tokens[t_id] = change
 
+        # If change is sub-minimum (either token change below min box value, or tokenless dust),
+        # pick additional wallet boxes when available so the change box satisfies min box value.
+        if (change_tokens and change_nanoerg < MIN_BOX_VALUE_NANOERG) or (
+            0 < change_nanoerg < MIN_BOX_VALUE_NANOERG
+        ):
+            if not wallet_boxes_fetched:
+                used_ids = {entry["boxId"] for entry in input_entries}
+                unused_boxes = [
+                    b for b in get_boxes(self._wallet.address) if b.box_id not in used_ids
+                ]
+            for extra in sorted(
+                unused_boxes, key=lambda b: (bool(getattr(b, "confirmed", True)), b.value), reverse=True
+            ):
+                if change_nanoerg >= MIN_BOX_VALUE_NANOERG:
+                    break
+                input_entries.append({"boxId": extra.box_id, "extension": {}})
+                selected_inputs.append(extra)
+                total_input_erg += extra.value
+                for t in extra.tokens:
+                    total_input_tokens[t.token_id] = total_input_tokens.get(t.token_id, 0) + t.amount
+                change_nanoerg = total_input_erg - total_needed_erg
+                change_tokens = {
+                    t_id: amt - tokens_needed.get(t_id, 0)
+                    for t_id, amt in total_input_tokens.items()
+                    if amt - tokens_needed.get(t_id, 0) > 0
+                }
+
+        if change_tokens and change_nanoerg < MIN_BOX_VALUE_NANOERG:
+            raise TransactionBuilderError(
+                "Insufficient ERG change to create a token change box. Send slightly less ERG or add more UTXOs."
+            )
+
+        fee_nanoerg = self._fee_nanoerg
+        if not change_tokens and 0 < change_nanoerg < MIN_BOX_VALUE_NANOERG:
+            # Add unspendable tokenless dust to the miner fee so inputs and outputs balance exactly.
+            fee_nanoerg += change_nanoerg
+            change_nanoerg = 0
+
         # Build outputs
-        current_height = self._node.get_height()
+        node_height = self._node.get_height()
+        input_heights = [
+            h for b in selected_inputs if type(h := getattr(b, "creation_height", None)) is int
+        ]
+        current_height = max([node_height, *input_heights]) if type(node_height) is int else node_height
         outputs = []
         for out in self._outputs:
             if out["type"] == "raw":
@@ -329,7 +381,7 @@ class TransactionBuilder:
 
         # Fee output (pays to miners)
         outputs.append({
-            "value": self._fee_nanoerg,
+            "value": fee_nanoerg,
             "ergoTree": FEE_ERGO_TREE,
             "creationHeight": current_height,
             "assets": [],
@@ -337,12 +389,7 @@ class TransactionBuilder:
         })
 
         # Change output (back to sender)
-        if change_nanoerg >= MIN_BOX_VALUE_NANOERG or change_tokens:
-            if change_nanoerg < MIN_BOX_VALUE_NANOERG and change_nanoerg > 0:
-                # We need a change box for tokens, but don't have enough ERG to satisfy Ergo box minimums.
-                # A robust algorithm would select another UTXO box here. Fast fix: throw an error guiding the user.
-                raise TransactionBuilderError("Insufficient ERG change to create a token change box. Send slightly less ERG or add more UTXOs.")
-
+        if change_nanoerg >= MIN_BOX_VALUE_NANOERG:
             change_assets = [{"tokenId": t_id, "amount": amt} for t_id, amt in change_tokens.items()]
             outputs.append({
                 "value": change_nanoerg,
@@ -376,7 +423,7 @@ class TransactionBuilder:
 
         # Boxes in blocks first, then by ERG value descending: a payment with the change of a
         # waiting one gets lost together with it
-        for box in sorted(available_boxes, key=lambda b: (b.confirmed, b.value), reverse=True):
+        for box in sorted(available_boxes, key=lambda b: (bool(getattr(b, "confirmed", True)), b.value), reverse=True):
             # Check if we still need anything
             erg_satisfied = total_erg >= amount_needed_erg
             tokens_satisfied = all(total_tokens.get(t_id, 0) >= needed for t_id, needed in tokens_needed.items())

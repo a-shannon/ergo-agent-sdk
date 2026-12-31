@@ -7,6 +7,7 @@ from ergo_agent.core.node import ErgoNode, ErgoNodeError
 from ergo_agent.core.wallet import Wallet
 
 ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By"
+TX_ID = "ab" * 32
 BOX = {"boxId": "box-id", "value": 1_000_000, "ergoTree": "10010101d17300"}
 
 
@@ -25,18 +26,18 @@ def test_public_methods_keep_key_on_own_node_only(monkeypatch, node_url):
             data = {"items": [BOX]}
         elif path.endswith("/boxes/box-id"):
             data = BOX
-        elif path.endswith("/transactions/tx-id"):
-            data = {"inputs": [], "outputs": []}
+        elif path.endswith(f"/transactions/{TX_ID}"):
+            data = {"id": TX_ID, "inputs": [], "outputs": []}
         elif path.endswith("/mempool/transactions/submit"):
-            data = {"id": "tx-id"}
+            data = {"id": TX_ID}
         elif "/mempool/" in path or path.endswith("/transactions") and request.method == "GET":
             data = {"items": []}
         elif path.endswith("/script/p2sAddress"):
             data = {"address": "script-address"}
         elif path.endswith("/wallet/transaction/sign"):
-            data = {"id": "signed"}
+            data = {"id": TX_ID}
         elif request.method == "POST":
-            data = "tx-id"
+            data = TX_ID
         else:
             raise AssertionError(f"Unexpected request: {request.method} {request.url}")
         return httpx.Response(200, json=data)
@@ -56,11 +57,11 @@ def test_public_methods_keep_key_on_own_node_only(monkeypatch, node_url):
     assert node.get_box_by_id("box-id")
     assert node.get_boxes_by_token_id("token-id")
     assert node.get_boxes_by_ergo_tree("tree")
-    assert node.get_transaction("tx-id")
+    assert node.get_transaction(TX_ID)
     assert node.get_mempool_transactions(ADDRESS) == []
     assert node.get_transaction_history(ADDRESS) == []
     assert node.get_oracle_pool_box("token-id")
-    assert node.submit_transaction({"id": "signed"}) == "tx-id"
+    assert node.submit_transaction({"id": TX_ID}) == TX_ID
     assert node.compile_script("{ sigmaProp(true) }")["address"] == "script-address"
     assert node.compile_script("{ sigmaProp(true) }", compile_node_url=node_url)
     Wallet.from_node_wallet(ADDRESS).sign_transaction({"inputs": []}, node)
@@ -91,7 +92,7 @@ def test_public_host_spellings_never_receive_key(monkeypatch, node_url):
         seen.append((str(request.url), request.headers.get("api_key")))
         if request.url.path.endswith("/networkState"):
             return httpx.Response(200, json={"height": 1})
-        return httpx.Response(200, json={"id": "tx-id"})
+        return httpx.Response(200, json={"id": TX_ID})
 
     original_client = httpx.Client
     transport = httpx.MockTransport(handle)
@@ -103,7 +104,7 @@ def test_public_host_spellings_never_receive_key(monkeypatch, node_url):
     )
     assert node._node_headers() == {}
     assert node.get_height() == 1
-    assert node.submit_transaction({"id": "signed"}) == "tx-id"
+    assert node.submit_transaction({"id": TX_ID}) == TX_ID
     assert all(key is None for _, key in seen)
     assert all(url.startswith("https://explorer.example/") for url, _ in seen)
     node.close()
@@ -133,6 +134,6 @@ def test_redirect_does_not_follow_with_key(monkeypatch):
     )
     node = ErgoNode(node_url="http://own-node.example:9053", api_key="test-key")
     with pytest.raises(ErgoNodeError, match="Transaction rejected"):
-        node.submit_transaction({"id": "signed"})
+        node.submit_transaction({"id": TX_ID})
     assert len(seen) == 1
     node.close()

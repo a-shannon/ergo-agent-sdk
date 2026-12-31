@@ -60,11 +60,11 @@ print(status["status"], status["confirmations"])  # "pending" 0, later "confirme
 
 This example sends ERG back to the wallet's own address. It requires a funded, unlocked node wallet and submits a transaction when run.
 
-- **`explorer_url`**: balances and boxes are read from this Explorer, which sees your addresses. Your node only signs and submits. The default knows mainnet only. For testnet use `https://api-testnet.ergoplatform.com`, for a private network your own Explorer.
+- **`explorer_url`**: balances and boxes are read from this Explorer, which sees your addresses. Your node signs, submits, and is queried for its own pending transactions when building consecutive payments. The default knows mainnet only. For testnet use `https://api-testnet.ergoplatform.com`, for a private network your own Explorer.
 - **`allowed_contracts`** is the list of receivers. With `["9f..."]` payments go only to this address, and the change always returns to your wallet. Without this setting every valid P2PK wallet address is allowed, with `[]` every address. `mint_token` pays to your own wallet, so its address has to be in the list.
 - **`state_file`** keeps the counters for the day and the hour. Without it they start at zero when the program restarts. Programs which pay from the same wallet should use the same file: then they share the limits, also when two of them pay at the same moment. A second file with the ending `.lock` appears next to it.
 - **Several payments within one block** work: the next one spends the change of the one that still waits. Money from others can be spent when it is in a block. If the first is lost, the later ones are lost with it, so check each of them.
-- **No clear answer from the node**: `send_funds` raises `SubmissionUnknown` with the `tx_id`, and the payment counts for the limits. It may be on its way, so check `get_transaction_status` before you pay again.
+- **No clear answer from the node**: `send_funds` raises `SubmissionUnknown` (import from `ergo_agent.core`) with the `tx_id`, and the payment counts for the limits. It may be on its way, so check `get_transaction_status` before you pay again.
 
 ## Agent tools
 

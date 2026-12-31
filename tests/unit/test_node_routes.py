@@ -9,6 +9,7 @@ from ergo_agent.core.node import ErgoNode
 from ergo_agent.core.wallet import Wallet
 
 ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By"
+TX_ID = "ab" * 32
 
 
 @contextmanager
@@ -38,11 +39,11 @@ def local_server():
             length = int(self.headers.get("Content-Length", "0"))
             self.rfile.read(length)
             if self.path.endswith("/wallet/transaction/sign"):
-                self.respond({"id": "signed"})
+                self.respond({"id": TX_ID})
             elif self.path.endswith("/api/v1/mempool/transactions/submit"):
-                self.respond({"id": "tx-id"})
+                self.respond({"id": TX_ID})
             else:
-                self.respond("tx-id")
+                self.respond(TX_ID)
 
         def log_message(self, format, *args):
             pass
@@ -64,9 +65,9 @@ def test_plain_node_uses_explorer_for_reads_and_own_node_for_signing():
         assert node.get_height() == 120
         assert node.get_balance(ADDRESS).erg == 0
         assert node.get_unspent_boxes(ADDRESS) == []
-        assert node.submit_transaction({"id": "signed"}) == "tx-id"
+        assert node.submit_transaction({"id": TX_ID}) == TX_ID
         assert Wallet.from_node_wallet(ADDRESS).sign_transaction({"inputs": []}, node) == {
-            "id": "signed"
+            "id": TX_ID
         }
         node.close()
 
@@ -87,7 +88,7 @@ def test_public_node_spelling_routes_submission_to_explorer_without_key():
             api_key="test-key",
         )
         assert node.get_height() == 120
-        assert node.submit_transaction({"id": "signed"}) == "tx-id"
+        assert node.submit_transaction({"id": TX_ID}) == TX_ID
         node.close()
 
     assert [path for _, path, _ in calls] == [

@@ -141,7 +141,7 @@ When the LLM calls a tool, execute it:
 
 ```python
 result = toolkit.execute_tool("get_erg_price", {})  # a dict, or the JSON text of the model
-# Returns JSON string: {"erg_usd": 0.31, "source": "oracle_pool_v2"}
+# Returns JSON string: {"erg_usd": 0.31, "source": "Ergo Oracle Pool v2", ...}
 ```
 
 ---

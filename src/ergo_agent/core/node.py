@@ -29,6 +29,13 @@ _KNOWN_TOKENS: dict[str, tuple[str, int]] = {
 }
 
 
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+
+
+def _is_tx_id(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(c in _HEX_CHARS for c in value)
+
+
 class ErgoNodeError(Exception):
     """Raised when the Ergo Node API returns an error."""
 
@@ -134,9 +141,12 @@ class ErgoNode:
             tokens=tokens,
         )
 
-    def get_unspent_boxes(self, address: str, limit: int = 50) -> list[Box]:
+    def get_unspent_boxes(self, address: str, limit: int = 50, offset: int = 0) -> list[Box]:
         """Return unspent boxes (UTXOs) for an address."""
-        data = self._get(f"/api/v1/boxes/unspent/byAddress/{address}?limit={limit}")
+        query = f"limit={limit}" if offset == 0 else f"offset={offset}&limit={limit}"
+        data = self._get(f"/api/v1/boxes/unspent/byAddress/{address}?{query}")
+        if not isinstance(data, dict) or not isinstance(data.get("items", []), list):
+            raise ErgoNodeError("Unexpected unspent boxes response from Explorer.")
         return [self._parse_box(b) for b in data.get("items", [])]
 
     def get_spendable_boxes(self, address: str, limit: int = 50) -> list[Box]:
@@ -147,23 +157,64 @@ class ErgoNode:
         left out and their change is added, so a wallet can pay several times within one block.
         Money from others counts when it is in a block: until then they can take it back.
         """
-        boxes = {b.box_id: b for b in self.get_unspent_boxes(address, limit)}
+        page_size = max(1, limit)
+        boxes: dict[str, Box] = {}
+        offset = 0
+        while True:
+            page = self.get_unspent_boxes(address, limit=page_size, offset=offset)
+            added = 0
+            for b in page:
+                if b.box_id not in boxes:
+                    boxes[b.box_id] = b
+                    added += 1
+            if len(page) < page_size or added == 0:
+                break
+            offset += len(page)
+
         if self._is_own_node():
             tree = address_to_ergo_tree(address)
             response = self._client.post(
                 f"{self.node_url}/transactions/unconfirmed/byErgoTree?limit=100",
                 json=tree, headers=self._node_headers(),
             )
-            waiting = response.json() if response.status_code == 200 else []
-            received = [[o for o in tx["outputs"] if o["ergoTree"] == tree] for tx in waiting]
-            spent = [{i["boxId"] for i in tx["inputs"]} for tx in waiting]
-            ours = boxes.keys() | {o["boxId"] for outputs in received for o in outputs}
-            for outputs, inputs in zip(received, spent, strict=True):
-                if inputs & ours:  # only we can spend our boxes, so this is our payment
-                    for output in outputs:
-                        change = self._parse_box(output).model_copy(update={"confirmed": False})
-                        boxes.setdefault(change.box_id, change)
-            for box_id in set().union(*spent):
+            if response.status_code == 200:
+                try:
+                    waiting = response.json()
+                except ValueError as e:
+                    raise ErgoNodeError("Unreadable unconfirmed transactions response from node.") from e
+                if not isinstance(waiting, list):
+                    raise ErgoNodeError("Unexpected unconfirmed transactions response from node.")
+            else:
+                waiting = []
+            parsed_waiting: list[tuple[list[dict[str, Any]], set[str]]] = []
+            for tx in waiting:
+                if (
+                    not isinstance(tx, dict)
+                    or not isinstance(tx.get("inputs"), list)
+                    or not isinstance(tx.get("outputs"), list)
+                ):
+                    raise ErgoNodeError("Unexpected unconfirmed transaction entry from node.")
+                outputs = [o for o in tx["outputs"] if isinstance(o, dict) and o.get("ergoTree") == tree]
+                inputs = {
+                    i["boxId"]
+                    for i in tx["inputs"]
+                    if isinstance(i, dict) and isinstance(i.get("boxId"), str)
+                }
+                parsed_waiting.append((outputs, inputs))
+            trusted = set(boxes)
+            changed = True
+            while changed:
+                changed = False
+                for outputs, inputs in parsed_waiting:
+                    if inputs and inputs <= trusted:  # only chains funded solely by our trusted boxes
+                        for output in outputs:
+                            change = self._parse_box(output).model_copy(update={"confirmed": False})
+                            if change.box_id not in trusted:
+                                trusted.add(change.box_id)
+                                boxes.setdefault(change.box_id, change)
+                                changed = True
+            all_spent = set().union(*(inputs for _, inputs in parsed_waiting)) if parsed_waiting else set()
+            for box_id in all_spent:
                 boxes.pop(box_id, None)
         return list(boxes.values())
 
@@ -192,7 +243,10 @@ class ErgoNode:
 
         A transaction which waits or does not exist raises ErgoNodeError with status_code 404.
         """
-        return self._parse_transaction(self._get(f"/api/v1/transactions/{tx_id}"))
+        tx = self._parse_transaction(self._get(f"/api/v1/transactions/{tx_id}"))
+        if tx.tx_id and tx.tx_id != tx_id:
+            raise ErgoNodeError(f"Transaction ID mismatch: expected {tx_id}, got {tx.tx_id}")
+        return tx
 
     def get_mempool_transactions(self, address: str) -> list[dict[str, Any]]:
         """Return pending (unconfirmed) transactions for an address."""
@@ -232,7 +286,8 @@ class ErgoNode:
             SubmissionUnknown: no clear answer, the transaction may be on its way
             ErgoNodeError: the transaction was refused or could not be sent
         """
-        tx_id = str(signed_tx.get("id"))
+        raw_id = signed_tx.get("id")
+        tx_id = raw_id if isinstance(raw_id, str) and raw_id else str(raw_id)
         own_node = self._is_own_node()
         url = (
             f"{self.node_url}/transactions" if own_node
@@ -254,7 +309,10 @@ class ErgoNode:
             result = response.json()
         except ValueError as e:
             raise SubmissionUnknown(tx_id, "unreadable answer") from e
-        return str(result.get("id", response.text) if isinstance(result, dict) else result)
+        returned = result.get("id") if isinstance(result, dict) else result
+        if not _is_tx_id(returned) or (isinstance(raw_id, str) and raw_id and returned.lower() != raw_id.lower()):
+            raise SubmissionUnknown(tx_id, "unexpected answer")
+        return returned
 
     # ------------------------------------------------------------------
     # Script compilation
@@ -319,17 +377,35 @@ class ErgoNode:
             raise ErgoNodeError(
                 f"API error {response.status_code} for {url}: {response.text}", response.status_code
             )
-        return response.json()
+        try:
+            return response.json()
+        except ValueError as e:
+            raise ErgoNodeError(
+                f"Unreadable JSON response from {url}: {response.text}", response.status_code
+            ) from e
 
-    def _parse_transaction(self, data: dict[str, Any]) -> Transaction:
+    def _parse_transaction(self, data: Any) -> Transaction:
+        if not isinstance(data, dict):
+            raise ErgoNodeError("Unexpected transaction response from Explorer.")
+        raw_id = data.get("id")
+        tx_id = raw_id if isinstance(raw_id, str) else ""
+        raw_block_id = data.get("blockId")
+        block_id = raw_block_id if isinstance(raw_block_id, str) and raw_block_id else None
+        raw_height = data.get("inclusionHeight")
+        inclusion_height = raw_height if type(raw_height) is int else None
+        raw_confs = data.get("numConfirmations")
+        confirmations = raw_confs if type(raw_confs) is int and raw_confs >= 0 else 0
+        inputs = data["inputs"] if isinstance(data.get("inputs"), list) else []
+        outputs = data["outputs"] if isinstance(data.get("outputs"), list) else []
+        confirmed = bool(block_id and inclusion_height is not None and confirmations > 0)
         return Transaction(
-            tx_id=data.get("id", ""),
-            inputs=data.get("inputs", []),
-            outputs=data.get("outputs", []),
-            confirmed=True,
-            confirmations=int(data.get("numConfirmations") or 0),
-            block_id=data.get("blockId"),
-            inclusion_height=data.get("inclusionHeight"),
+            tx_id=tx_id,
+            inputs=inputs,
+            outputs=outputs,
+            confirmed=confirmed,
+            confirmations=confirmations,
+            block_id=block_id,
+            inclusion_height=inclusion_height,
         )
 
     def _parse_box(self, data: dict[str, Any]) -> Box:

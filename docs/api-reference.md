@@ -16,12 +16,17 @@ Complete reference for all public classes and methods.
         - get_network_info
         - get_balance
         - get_unspent_boxes
+        - get_spendable_boxes
         - get_transaction
         - get_transaction_history
         - get_mempool_transactions
         - get_oracle_pool_box
         - submit_transaction
         - close
+
+::: ergo_agent.core.node.ErgoNodeError
+
+::: ergo_agent.core.node.SubmissionUnknown
 
 ### Wallet
 
@@ -112,6 +117,7 @@ Complete reference for all public classes and methods.
         - get_erg_price
         - get_swap_quote
         - get_mempool_status
+        - get_transaction_status
         - get_safety_status
         - send_funds
         - mint_token

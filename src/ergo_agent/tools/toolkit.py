@@ -169,13 +169,16 @@ class ErgoToolkit:
         for _ in range(2):  # the transaction can get into a block between the two questions
             try:
                 tx = self._node.get_transaction(tx_id)
-                return {
-                    "tx_id": tx_id,
-                    "status": "confirmed",
-                    "confirmations": tx.confirmations,
-                    "inclusion_height": tx.inclusion_height,
-                    "block_id": tx.block_id,
-                }
+                if tx.tx_id and tx.tx_id != tx_id:
+                    raise ErgoNodeError(f"Transaction ID mismatch: expected {tx_id}, got {tx.tx_id}")
+                if tx.confirmed and tx.tx_id == tx_id:
+                    return {
+                        "tx_id": tx_id,
+                        "status": "confirmed",
+                        "confirmations": tx.confirmations,
+                        "inclusion_height": tx.inclusion_height,
+                        "block_id": tx.block_id,
+                    }
             except ErgoNodeError as e:
                 if e.status_code != 404:
                     raise
@@ -309,7 +312,7 @@ class ErgoToolkit:
         ).build()
 
         signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._submit(signed, (MIN_BOX_VALUE_NANOERG * 2) / NANOERG_PER_ERG, self._wallet.address)
+        tx_id = self._submit(signed, MIN_BOX_VALUE_NANOERG / NANOERG_PER_ERG, self._wallet.address)
 
         # In Ergo, token ID is exactly the first input's boxId
         new_token_id = tx["inputs"][0]["boxId"]
