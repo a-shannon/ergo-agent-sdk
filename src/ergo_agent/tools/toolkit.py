@@ -243,7 +243,14 @@ class ErgoToolkit:
         Returns:
             dict with tx_id (or dry_run confirmation)
         """
-        tokens = tokens or {}
+        tokens = {} if tokens is None else tokens
+        if not isinstance(tokens, dict):
+            raise ValueError("tokens must be a dict mapping token IDs to positive integers.")
+        for token_id, amt in tokens.items():
+            if not isinstance(token_id, str) or not token_id.strip():
+                raise ValueError("Token ID must be a non-empty string.")
+            if type(amt) is not int or amt <= 0:
+                raise ValueError(f"Token amount for {token_id} must be a positive integer.")
         self._safety.validate_rate_limit()
         self._safety.validate_send(amount_erg, to)
         validate_address(to)
@@ -289,6 +296,10 @@ class ErgoToolkit:
         Returns:
             dict with tx_id and the computed new token_id
         """
+        if type(amount) is not int or amount <= 0:
+            raise ValueError("Minted token amount must be a positive integer.")
+        if type(decimals) is not int or decimals < 0:
+            raise ValueError("Token decimals must be a non-negative integer.")
         self._safety.validate_rate_limit()
         # Minting requires basic box minimum
         from ergo_agent.core.builder import MIN_BOX_VALUE_NANOERG, NANOERG_PER_ERG

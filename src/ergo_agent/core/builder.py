@@ -80,11 +80,21 @@ class TransactionBuilder:
         validate_address(to)
         if is_mainnet_address(to) != is_mainnet_address(self._wallet.address):
             raise TransactionBuilderError("Recipient and wallet addresses use different networks.")
+        validated_tokens: dict[str, int] = {}
+        if tokens is not None:
+            if not isinstance(tokens, dict):
+                raise TransactionBuilderError("tokens must be a dict mapping token IDs to positive integers.")
+            for token_id, amt in tokens.items():
+                if not isinstance(token_id, str) or not token_id.strip():
+                    raise TransactionBuilderError("Token ID must be a non-empty string.")
+                if type(amt) is not int or amt <= 0:
+                    raise TransactionBuilderError(f"Token amount for {token_id} must be a positive integer.")
+                validated_tokens[token_id] = amt
         self._outputs.append({
             "type": "send_funds",
             "address": to,
             "amount_nanoerg": round(amount_erg * NANOERG_PER_ERG),
-            "tokens": tokens or {},
+            "tokens": validated_tokens,
         })
         return self
 
@@ -102,6 +112,10 @@ class TransactionBuilder:
         The token ID will be the ID of the first input box in the built transaction.
         The caller's wallet receives the minted tokens.
         """
+        if type(amount) is not int or amount <= 0:
+            raise TransactionBuilderError("Minted token amount must be a positive integer.")
+        if type(decimals) is not int or decimals < 0:
+            raise TransactionBuilderError("Token decimals must be a non-negative integer.")
         self._outputs.append({
             "type": "mint_token",
             "name": name,
@@ -298,31 +312,36 @@ class TransactionBuilder:
                 change_tokens[t_id] = change
 
         # If change is sub-minimum (either token change below min box value, or tokenless dust),
-        # pick additional wallet boxes when available so the change box satisfies min box value.
+        # pick additional wallet boxes ONLY when available candidates can actually reach MIN_BOX_VALUE_NANOERG.
         if (change_tokens and change_nanoerg < MIN_BOX_VALUE_NANOERG) or (
             0 < change_nanoerg < MIN_BOX_VALUE_NANOERG
         ):
-            if not wallet_boxes_fetched:
+            if not wallet_boxes_fetched and change_tokens:
                 used_ids = {entry["boxId"] for entry in input_entries}
                 unused_boxes = [
                     b for b in get_boxes(self._wallet.address) if b.box_id not in used_ids
                 ]
-            for extra in sorted(
-                unused_boxes, key=lambda b: (bool(getattr(b, "confirmed", True)), b.value), reverse=True
-            ):
-                if change_nanoerg >= MIN_BOX_VALUE_NANOERG:
-                    break
-                input_entries.append({"boxId": extra.box_id, "extension": {}})
-                selected_inputs.append(extra)
-                total_input_erg += extra.value
-                for t in extra.tokens:
-                    total_input_tokens[t.token_id] = total_input_tokens.get(t.token_id, 0) + t.amount
-                change_nanoerg = total_input_erg - total_needed_erg
-                change_tokens = {
-                    t_id: amt - tokens_needed.get(t_id, 0)
-                    for t_id, amt in total_input_tokens.items()
-                    if amt - tokens_needed.get(t_id, 0) > 0
-                }
+            candidates = [b for b in unused_boxes if b.value > 0]
+            if change_nanoerg + sum(b.value for b in candidates) >= MIN_BOX_VALUE_NANOERG:
+                sort_key = (
+                    (lambda b: (bool(getattr(b, "confirmed", True)), b.value))
+                    if change_tokens
+                    else (lambda b: (bool(getattr(b, "confirmed", True)), not bool(b.tokens), b.value))
+                )
+                for extra in sorted(candidates, key=sort_key, reverse=True):
+                    if change_nanoerg >= MIN_BOX_VALUE_NANOERG:
+                        break
+                    input_entries.append({"boxId": extra.box_id, "extension": {}})
+                    selected_inputs.append(extra)
+                    total_input_erg += extra.value
+                    for t in extra.tokens:
+                        total_input_tokens[t.token_id] = total_input_tokens.get(t.token_id, 0) + t.amount
+                    change_nanoerg = total_input_erg - total_needed_erg
+                    change_tokens = {
+                        t_id: amt - tokens_needed.get(t_id, 0)
+                        for t_id, amt in total_input_tokens.items()
+                        if amt - tokens_needed.get(t_id, 0) > 0
+                    }
 
         if change_tokens and change_nanoerg < MIN_BOX_VALUE_NANOERG:
             raise TransactionBuilderError(

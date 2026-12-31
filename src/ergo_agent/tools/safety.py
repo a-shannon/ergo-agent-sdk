@@ -51,7 +51,10 @@ def _reject_constant(value: str) -> object:
 def _parse_finite_number(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(f"Expected number, got {type(value).__name__}")
-    result = float(value)
+    try:
+        result = float(value)
+    except OverflowError as e:
+        raise ValueError(f"Number out of float range: {value!r}") from e
     if not math.isfinite(result):
         raise ValueError(f"Expected finite number, got {value!r}")
     return result

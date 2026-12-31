@@ -142,7 +142,10 @@ class Wallet:
             signed = response.json()
         except ValueError as e:
             raise WalletError(f"Node signing returned unreadable JSON: {response.text}") from e
-        if not isinstance(signed, dict) or not isinstance(signed.get("id"), str) or not signed["id"].strip():
+        if not isinstance(signed, dict):
+            raise WalletError(f"Node signing returned an unexpected transaction payload: {signed!r}")
+        from ergo_agent.core.node import _is_tx_id
+        if not _is_tx_id(signed.get("id")):
             raise WalletError(f"Node signing returned an unexpected transaction payload: {signed!r}")
         return signed
 

@@ -394,6 +394,7 @@ def test_m6_langchain_tools_delegate_to_execute_tool_and_support_amount_token(mo
         lambda: httpx.Response(200, json={}),
         lambda: httpx.Response(200, json={"id": ""}),
         lambda: httpx.Response(200, json={"id": "   "}),
+        lambda: httpx.Response(200, json={"id": "1"}),
         lambda: httpx.Response(200, json={"id": 123}),
     ],
 )
@@ -402,3 +403,110 @@ def test_m1_wallet_sign_via_node_rejects_bad_payload(response_factory):
     wallet = Wallet.from_node_wallet(WALLET)
     with pytest.raises(WalletError):
         wallet.sign_transaction({"inputs": []}, node)
+
+
+# ------------------------------------------------------------------
+# Round 2 findings (Carbon): M1, M2, m1, m2, m3
+# ------------------------------------------------------------------
+
+
+def test_r2_m1_rescue_loop_does_not_mutate_unrescuable_or_explicit_only():
+    nft = Token(token_id="bb" * 32, amount=1)
+    # 1. Tokenless dust (400_000) + small NFT box (200_000) cannot reach 1_000_000 -> fold 400_000 into fee without pulling NFT!
+    b1 = Box(box_id="b1", value=1_001_500_000, ergo_tree=TREE, creation_height=10, tokens=[])
+    bnft = Box(box_id="bnft", value=200_000, ergo_tree=TREE, creation_height=10, tokens=[nft])
+    node1 = SimpleNamespace(
+        node_url="http://127.0.0.1:9053",
+        get_spendable_boxes=lambda addr: [b1, bnft],
+        get_height=lambda: 20,
+    )
+    tx1 = TransactionBuilder(node1, SimpleNamespace(address=WALLET)).send_funds(SHOP, 1.0).build()
+    assert [i["boxId"] for i in tx1["inputs"]] == ["b1"]
+    assert sum(o["value"] for o in tx1["outputs"]) == b1.value
+
+    # 2. Small tokenless box (300_000) that cannot reach 1_000_000 must NOT be swept into fee!
+    b_small = Box(box_id="bsmall", value=300_000, ergo_tree=TREE, creation_height=10, tokens=[])
+    node2 = SimpleNamespace(
+        node_url="http://127.0.0.1:9053",
+        get_spendable_boxes=lambda addr: [b1, b_small],
+        get_height=lambda: 20,
+    )
+    tx2 = TransactionBuilder(node2, SimpleNamespace(address=WALLET)).send_funds(SHOP, 1.0).build()
+    assert [i["boxId"] for i in tx2["inputs"]] == ["b1"]
+    assert sum(o["value"] for o in tx2["outputs"]) == b1.value
+
+    # 3. Explicit-only with tokenless dust does NOT fetch or append unsolicited wallet boxes
+    c_box = Box(box_id="c_box", value=2_500_000, ergo_tree=TREE, creation_height=10, tokens=[])
+    called = []
+    node3 = SimpleNamespace(
+        node_url="http://127.0.0.1:9053",
+        get_spendable_boxes=lambda addr: (called.append(addr), [Box(box_id="w1", value=5_000_000, ergo_tree=TREE, creation_height=10, tokens=[])])[1],
+        get_height=lambda: 20,
+    )
+    tx3 = (
+        TransactionBuilder(node3, SimpleNamespace(address=WALLET))
+        .with_input(c_box)
+        .add_output_raw(ergo_tree=SHOP_TREE, value_nanoerg=1_000_000)
+        .build()
+    )
+    assert called == []
+    assert [i["boxId"] for i in tx3["inputs"]] == ["c_box"]
+    assert sum(o["value"] for o in tx3["outputs"]) == c_box.value
+
+
+def test_r2_m2_mempool_malformed_inputs_and_outputs_raise_node_error():
+    confirmed = [_raw_box("ours_0", 5 * NANOERG_PER_ERG)]
+    bad_waitings = [
+        [{"id": "t1", "inputs": [{"boxId": "ours_0"}, {"boxId": None}], "outputs": [_raw_box("mixed", 20 * NANOERG_PER_ERG)]}],
+        [{"id": "t2", "inputs": [], "outputs": [_raw_box("x", 1 * NANOERG_PER_ERG)]}],
+        [{"id": "t3", "inputs": [{"boxId": "ours_0"}], "outputs": [{"ergoTree": TREE}]}],  # missing boxId/value
+        [{"id": "t4", "inputs": [{"boxId": "ours_0"}], "outputs": ["not-a-dict"]}],
+    ]
+    for waiting in bad_waitings:
+        def handler(req, w=waiting):
+            if req.url.path.startswith("/api/v1/boxes/unspent/byAddress/"):
+                return httpx.Response(200, json={"items": confirmed})
+            return httpx.Response(200, json=w)
+
+        node = _make_node(handler)
+        with pytest.raises(ErgoNodeError):
+            node.get_spendable_boxes(WALLET)
+
+
+def test_r2_m1_non_positive_or_bool_token_amounts_rejected():
+    node = MagicMock()
+    wallet = MagicMock(address=WALLET, read_only=False)
+    toolkit = ErgoToolkit(node, wallet, SafetyConfig(dry_run=True, allowed_contracts=[SHOP, WALLET]))
+    for bad_tokens in ({"aa" * 32: -50}, {"aa" * 32: 0}, {"aa" * 32: True}, {"": 1}):
+        with pytest.raises(ValueError):
+            toolkit.send_funds(SHOP, 1.0, bad_tokens)
+        with pytest.raises(TransactionBuilderError):
+            TransactionBuilder(node, wallet).send_funds(SHOP, 1.0, bad_tokens)
+    for bad_amt, bad_dec in ((0, 0), (-1, 0), (True, 0), (10, -1), (10, True)):
+        with pytest.raises(ValueError):
+            toolkit.mint_token("T", "D", bad_amt, bad_dec)
+        with pytest.raises(TransactionBuilderError):
+            TransactionBuilder(node, wallet).mint_token("T", "D", bad_amt, bad_dec)
+
+
+def test_r2_m2_mempool_fallback_malformed_json_raises_node_error():
+    bad_bodies = [
+        lambda: httpx.Response(200, content=b"null", headers={"content-type": "application/json"}),
+        lambda: httpx.Response(200, json=[]),
+        lambda: httpx.Response(200, json={"items": None}),
+        lambda: httpx.Response(200, json={"items": [None]}),
+    ]
+    for make_resp in bad_bodies:
+        node = _make_node(lambda req, r=make_resp: r())
+        with pytest.raises(ErgoNodeError):
+            node.get_mempool_transactions(WALLET)
+
+
+def test_r2_m3_huge_int_overflow_raises_safety_violation(tmp_path):
+    huge = "1" + "0" * 400
+    path = tmp_path / "limits.json"
+    path.write_text(f'{{"actions": [], "spent": [[1700000000, {huge}]]}}', encoding="utf-8")
+    with pytest.raises(SafetyViolation):
+        SafetyConfig(state_file=str(path))
+    with pytest.raises(SafetyViolation):
+        SafetyConfig().validate_send(10**400, WALLET)

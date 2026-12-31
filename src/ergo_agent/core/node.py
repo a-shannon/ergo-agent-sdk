@@ -191,15 +191,17 @@ class ErgoNode:
                 if (
                     not isinstance(tx, dict)
                     or not isinstance(tx.get("inputs"), list)
+                    or not tx["inputs"]
                     or not isinstance(tx.get("outputs"), list)
+                    or not all(
+                        isinstance(i, dict) and isinstance(i.get("boxId"), str) and bool(i["boxId"])
+                        for i in tx["inputs"]
+                    )
+                    or not all(isinstance(o, dict) for o in tx["outputs"])
                 ):
                     raise ErgoNodeError("Unexpected unconfirmed transaction entry from node.")
-                outputs = [o for o in tx["outputs"] if isinstance(o, dict) and o.get("ergoTree") == tree]
-                inputs = {
-                    i["boxId"]
-                    for i in tx["inputs"]
-                    if isinstance(i, dict) and isinstance(i.get("boxId"), str)
-                }
+                outputs = [o for o in tx["outputs"] if o.get("ergoTree") == tree]
+                inputs = {i["boxId"] for i in tx["inputs"]}
                 parsed_waiting.append((outputs, inputs))
             trusted = set(boxes)
             changed = True
@@ -208,7 +210,10 @@ class ErgoNode:
                 for outputs, inputs in parsed_waiting:
                     if inputs and inputs <= trusted:  # only chains funded solely by our trusted boxes
                         for output in outputs:
-                            change = self._parse_box(output).model_copy(update={"confirmed": False})
+                            try:
+                                change = self._parse_box(output).model_copy(update={"confirmed": False})
+                            except (KeyError, TypeError, ValueError) as e:
+                                raise ErgoNodeError("Malformed unconfirmed output box from node.") from e
                             if change.box_id not in trusted:
                                 trusted.add(change.box_id)
                                 boxes.setdefault(change.box_id, change)
@@ -251,7 +256,12 @@ class ErgoNode:
     def get_mempool_transactions(self, address: str) -> list[dict[str, Any]]:
         """Return pending (unconfirmed) transactions for an address."""
         data = self._get(f"/api/v1/mempool/transactions/byAddress/{address}")
-        return data.get("items", [])
+        if not isinstance(data, dict):
+            raise ErgoNodeError("Unexpected mempool transactions response from Explorer.")
+        items = data.get("items", [])
+        if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+            raise ErgoNodeError("Unexpected mempool transactions items from Explorer.")
+        return items
 
     def get_transaction_history(
         self, address: str, offset: int = 0, limit: int = 20
