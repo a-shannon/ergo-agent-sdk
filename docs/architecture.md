@@ -136,4 +136,4 @@ graph LR
 | `allowed_contracts` | `["wallet"]` | Permit valid P2PK receivers; exact addresses restrict sends |
 | `dry_run` | `False` | Return a preview without signing or submitting |
 
-The ERG limits do not count the 0.0011 ERG miner fee or tokens.
+The ERG limits do not count the 0.0011 ERG miner fee or tokens. Change below 0.001 ERG without tokens is added to the fee when the other boxes of the wallet can not raise it to 0.001 ERG.

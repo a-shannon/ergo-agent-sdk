@@ -161,7 +161,11 @@ class ErgoNode:
         boxes: dict[str, Box] = {}
         offset = 0
         while True:
-            page = self.get_unspent_boxes(address, limit=page_size, offset=offset)
+            page = (
+                self.get_unspent_boxes(address, limit=page_size)
+                if offset == 0
+                else self.get_unspent_boxes(address, limit=page_size, offset=offset)
+            )
             added = 0
             for b in page:
                 if b.box_id not in boxes:

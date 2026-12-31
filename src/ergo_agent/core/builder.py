@@ -267,12 +267,15 @@ class TransactionBuilder:
             if diff > 0:
                 remaining_tokens[t_id] = diff
 
-        get_boxes = getattr(self._node, "get_spendable_boxes", None) or self._node.get_unspent_boxes
         wallet_boxes_fetched = False
         unused_boxes: list[Box] = []
 
+        def fetch_wallet_boxes() -> list[Box]:
+            get_boxes = getattr(self._node, "get_spendable_boxes", None) or self._node.get_unspent_boxes
+            return get_boxes(self._wallet.address)
+
         if remaining_erg > 0 or remaining_tokens:
-            available_boxes = get_boxes(self._wallet.address)
+            available_boxes = fetch_wallet_boxes()
             wallet_boxes_fetched = True
             if not available_boxes:
                 raise TransactionBuilderError(
@@ -319,7 +322,7 @@ class TransactionBuilder:
             if not wallet_boxes_fetched and change_tokens:
                 used_ids = {entry["boxId"] for entry in input_entries}
                 unused_boxes = [
-                    b for b in get_boxes(self._wallet.address) if b.box_id not in used_ids
+                    b for b in fetch_wallet_boxes() if b.box_id not in used_ids
                 ]
             candidates = [b for b in unused_boxes if b.value > 0]
             if change_nanoerg + sum(b.value for b in candidates) >= MIN_BOX_VALUE_NANOERG:

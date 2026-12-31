@@ -10,7 +10,7 @@ Upgrade to 0.3.2; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
 - `SafetyConfig(state_file=...)` keeps the day and hour counters when the program restarts, and several programs can share them.
 - Two payments at the same moment can not pass the limits together.
 - `get_transaction` returns the block, the height and the confirmations. The new tool `get_transaction_status` says whether a payment is in a block.
-- OpenAI, Anthropic and LangChain get the same ten tools. `execute_tool` also accepts the JSON text of a model.
+- OpenAI, Anthropic and LangChain get the same ten tools. `execute_tool` also accepts the JSON text of a model. The LangChain tools return errors and refused payments as JSON text like `execute_tool`; in 0.3.1 they raised.
 - The README says how to use testnet or a private network, how to restrict the receivers and what the calls return.
 
 ## 0.3.1 - 2026-12-30
