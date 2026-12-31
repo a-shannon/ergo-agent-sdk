@@ -7,7 +7,7 @@ This guide gets you from zero to your first Ergo query in under 2 minutes.
 ## Installation
 
 ```bash
-pip install "ergo-agent-sdk==0.3.1"
+pip install "ergo-agent-sdk==0.3.2"
 ```
 
 For LLM framework integration, install the extras you need:
@@ -15,25 +15,25 @@ For LLM framework integration, install the extras you need:
 === "OpenAI"
 
     ```bash
-    pip install "ergo-agent-sdk[openai]==0.3.1"
+    pip install "ergo-agent-sdk[openai]==0.3.2"
     ```
 
 === "Anthropic"
 
     ```bash
-    pip install "ergo-agent-sdk[anthropic]==0.3.1"
+    pip install "ergo-agent-sdk[anthropic]==0.3.2"
     ```
 
 === "LangChain"
 
     ```bash
-    pip install "ergo-agent-sdk[langchain]==0.3.1"
+    pip install "ergo-agent-sdk[langchain]==0.3.2"
     ```
 
 === "All"
 
     ```bash
-    pip install "ergo-agent-sdk[all]==0.3.1"
+    pip install "ergo-agent-sdk[all]==0.3.2"
     ```
 
 ---
@@ -73,7 +73,11 @@ from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
 # Connect to your own Ergo node
-node = ErgoNode(node_url="http://localhost:9053", api_key="your-api-key")
+node = ErgoNode(
+    node_url="http://localhost:9053",
+    api_key="your-api-key",
+    explorer_url="https://api.ergoplatform.com",  # mainnet; testnet: https://api-testnet.ergoplatform.com
+)
 wallet = Wallet.from_node_wallet("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")  # replace with your own node wallet address
 
 toolkit = ErgoToolkit(
@@ -82,13 +86,15 @@ toolkit = ErgoToolkit(
     safety=SafetyConfig(
         max_erg_per_tx=5.0,       # hard cap per transaction
         max_erg_per_day=50.0,     # rolling 24h limit
-        allowed_contracts=["wallet", wallet.address],
+        allowed_contracts=[wallet.address],  # pay only to these addresses
         rate_limit_per_hour=20,   # max 20 actions/hour
+        state_file="agent-limits.json",  # keep the counters when the program restarts
     ),
 )
 
 # Send ERG (passes through safety checks)
 result = toolkit.send_funds(to=wallet.address, amount_erg=1.5)
+print(toolkit.get_transaction_status(result["tx_id"]))
 ```
 
 !!! warning "Node required"
@@ -134,7 +140,7 @@ Connect any LLM to the Ergo blockchain with tool/function calling.
 When the LLM calls a tool, execute it:
 
 ```python
-result = toolkit.execute_tool("get_erg_price", {})
+result = toolkit.execute_tool("get_erg_price", {})  # a dict, or the JSON text of the model
 # Returns JSON string: {"erg_usd": 0.31, "source": "oracle_pool_v2"}
 ```
 

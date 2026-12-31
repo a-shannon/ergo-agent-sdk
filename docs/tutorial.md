@@ -3,7 +3,7 @@
 This tutorial walks you through building a simple Ergo agent that can check balances, read oracle prices, and get swap quotes. Each step builds on the previous one.
 
 **Time:** ~10 minutes  
-**Prerequisites:** Python 3.10+, `pip install "ergo-agent-sdk==0.3.1"`
+**Prerequisites:** Python 3.10+, `pip install "ergo-agent-sdk==0.3.2"`
 
 ---
 
@@ -118,7 +118,6 @@ Direct toolkit methods return dictionaries. `execute_tool()` returns a JSON stri
 Here's a minimal OpenAI agent:
 
 ```python
-import json
 from openai import OpenAI
 
 client = OpenAI()
@@ -137,8 +136,7 @@ response = client.chat.completions.create(
 
 # Handle tool calls
 for tool_call in response.choices[0].message.tool_calls or []:
-    result = toolkit.execute_tool(tool_call.function.name, 
-                                   json.loads(tool_call.function.arguments))
+    result = toolkit.execute_tool(tool_call.function.name, tool_call.function.arguments)
     print(f"Tool: {tool_call.function.name}")
     print(f"Result: {result}")
 ```
@@ -147,7 +145,7 @@ for tool_call in response.choices[0].message.tool_calls or []:
 
 ## Full Working Example
 
-See [`examples/04_openai_agent.py`](https://github.com/a-shannon/ergo-agent-sdk/blob/main/examples/04_openai_agent.py) for the complete, runnable version.
+See [`examples/04_openai_agent.py`](https://github.com/a-shannon/ergo-agent-sdk/blob/v0.3.2/examples/04_openai_agent.py) for the complete, runnable version.
 
 ---
 

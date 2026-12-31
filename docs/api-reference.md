@@ -16,6 +16,7 @@ Complete reference for all public classes and methods.
         - get_network_info
         - get_balance
         - get_unspent_boxes
+        - get_transaction
         - get_transaction_history
         - get_mempool_transactions
         - get_oracle_pool_box

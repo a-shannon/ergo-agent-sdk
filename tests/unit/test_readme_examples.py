@@ -23,9 +23,9 @@ DISABLED_ACTIONS = frozenset({
 def test_readme_python_calls():
     readme = Path(__file__).resolve().parents[2] / "README.md"
     readme_text = readme.read_text(encoding="utf-8")
-    assert 'pip install "ergo-agent-sdk==0.3.1"' in readme_text
+    assert 'pip install "ergo-agent-sdk==0.3.2"' in readme_text
     blocks = re.findall(r"```python\n(.*?)\n```", readme_text, re.S)
-    assert len(blocks) == 4
+    assert len(blocks) == 5
     wallet_addresses = 0
     sends = 0
     for block in blocks:
@@ -65,7 +65,7 @@ class RecordingClient:
 def test_readme_snippets_run_until_network(monkeypatch):
     readme = Path(__file__).resolve().parents[2] / "README.md"
     blocks = re.findall(r"```python\n(.*?)\n```", readme.read_text(encoding="utf-8"), re.S)
-    assert len(blocks) == 4
+    assert len(blocks) == 5
 
     transport = RecordingClient()
     monkeypatch.setattr(httpx, "Client", lambda **kwargs: transport)
@@ -80,7 +80,7 @@ def test_readme_snippets_run_until_network(monkeypatch):
     with pytest.raises(NetworkNeeded):
         exec(compile(blocks[1], "README.md", "exec"), write_context)
     assert write_context["toolkit"]._safety.allowed_contracts == [
-        "wallet", write_context["wallet"].address
+        write_context["wallet"].address
     ]
     assert transport.calls[-1][0] == "GET"
     assert transport.calls[-1][1].startswith("https://api.ergoplatform.com/")
@@ -96,6 +96,9 @@ def test_readme_snippets_run_until_network(monkeypatch):
     monkeypatch.setitem(sys.modules, "langchain_core.tools", langchain_tools)
     exec(compile(blocks[3], "README.md", "exec"), write_context)
     assert write_context["langchain_tools"]
+
+    exec(compile(blocks[4], "README.md", "exec"), write_context)
+    assert "error" in write_context["result"]
 
 
 def test_guides_and_examples_avoid_disabled_calls():

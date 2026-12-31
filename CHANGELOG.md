@@ -1,6 +1,15 @@
-Upgrade to 0.3.1; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
+Upgrade to 0.3.2; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
 
 # Changelog
+
+## 0.3.2 - not released yet
+
+- `send_funds` sends exactly the amount that was asked. Before, 271 of the 9,999 amounts from 0.001 to 9.999 ERG arrived with one nanoERG less, for example 2.01 ERG, and a shop which checks the amount could refuse them.
+- A payment counts for the limits before it is sent. When the answer of the node gets lost, `SubmissionUnknown` names the transaction that has to be checked before the next payment.
+- `SafetyConfig(state_file=...)` keeps the day and hour counters when the program restarts.
+- `get_transaction` returns the block, the height and the confirmations. The new tool `get_transaction_status` says whether a payment is in a block.
+- OpenAI, Anthropic and LangChain get the same ten tools. `execute_tool` also accepts the JSON text of a model.
+- The README says how to use testnet or a private network, how to restrict the receivers and what the calls return.
 
 ## 0.3.1 - 2026-12-30
 

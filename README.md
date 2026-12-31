@@ -5,10 +5,10 @@ Python tools for reading Ergo data, building native transactions, and exposing s
 ## Install
 
 ```bash
-pip install "ergo-agent-sdk==0.3.1"
+pip install "ergo-agent-sdk==0.3.2"
 ```
 
-Install a framework extra only if you use it, for example `pip install "ergo-agent-sdk[langchain]==0.3.1"`.
+Install a framework extra only if you use it, for example `pip install "ergo-agent-sdk[langchain]==0.3.2"`.
 
 ## Read-only quick start
 
@@ -35,7 +35,11 @@ Use an address controlled by your unlocked node wallet. The address below shows 
 from ergo_agent import ErgoNode, Wallet
 from ergo_agent.tools import ErgoToolkit, SafetyConfig
 
-node = ErgoNode(node_url="http://your-node:9053", api_key="your-key")
+node = ErgoNode(
+    node_url="http://your-node:9053",
+    api_key="your-key",
+    explorer_url="https://api.ergoplatform.com",  # the default, for mainnet only
+)
 wallet = Wallet.from_node_wallet("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By")
 toolkit = ErgoToolkit(
     node=node,
@@ -43,17 +47,23 @@ toolkit = ErgoToolkit(
     safety=SafetyConfig(
         max_erg_per_tx=5.0,
         max_erg_per_day=50.0,
-        allowed_contracts=["wallet", wallet.address],
+        allowed_contracts=[wallet.address],
         rate_limit_per_hour=20,
+        state_file="agent-limits.json",
     ),
 )
 
-toolkit.send_funds(to=wallet.address, amount_erg=1.5)
+payment = toolkit.send_funds(to=wallet.address, amount_erg=1.5)
+status = toolkit.get_transaction_status(payment["tx_id"])
+print(status["status"], status["confirmations"])  # "pending" 0, later "confirmed" 1
 ```
 
-This example sends ERG back to the wallet's own address. It requires a funded, unlocked node wallet and submits a transaction when run. Token minting also pays to `wallet.address`, so include that address when using an explicit receiver list.
+This example sends ERG back to the wallet's own address. It requires a funded, unlocked node wallet and submits a transaction when run.
 
-Balance and box reads use the configured Explorer, which sees queried addresses; signing and submission use your node.
+- **`explorer_url`**: balances and boxes are read from this Explorer, which sees your addresses. Your node only signs and submits. The default knows mainnet only. For testnet use `https://api-testnet.ergoplatform.com`, for a private network your own Explorer.
+- **`allowed_contracts`** is the list of receivers. With `["9f..."]` payments go only to this address, and the change always returns to your wallet. Without this setting every valid P2PK wallet address is allowed, with `[]` every address. `mint_token` pays to your own wallet, so its address has to be in the list.
+- **`state_file`** keeps the counters for the day and the hour. Without it they start at zero when the program restarts. Programs which pay from the same wallet should use the same file, but two payments at the same moment can still pass together.
+- **No clear answer from the node**: `send_funds` raises `SubmissionUnknown` with the `tx_id`, and the payment counts for the limits. It may be on its way, so check `get_transaction_status` before you pay again.
 
 ## Agent tools
 
@@ -62,17 +72,22 @@ openai_tools = toolkit.to_openai_tools()
 anthropic_tools = toolkit.to_anthropic_tools()
 ```
 
-For LangChain, install `pip install "ergo-agent-sdk[langchain]==0.3.1"` first:
+For LangChain, install `pip install "ergo-agent-sdk[langchain]==0.3.2"` first:
 
 ```python
 langchain_tools = toolkit.to_langchain_tools()
 ```
 
-`execute_tool(name, arguments)` dispatches the SDK's supported tool names.
+Pass each call of the model to `execute_tool`. It takes the arguments as a dict or as the JSON text that OpenAI returns, and it returns JSON text. Errors and refused payments come back as `{"error": ...}`.
+
+```python
+result = toolkit.execute_tool("get_wallet_balance", {})
+```
 
 | Action | Behavior |
 | --- | --- |
 | `get_wallet_balance`, `get_erg_price`, `get_swap_quote` | Read balances, oracle price, or an estimated Spectrum quote |
+| `get_transaction_status` | Say whether a payment is in a block, with the number of confirmations |
 | `get_mempool_status`, `get_safety_status` | Read pending transactions or current safety counters |
 | `get_sigmausd_state`, `get_rosen_bridge_status` | Read protocol or bridge status |
 | `send_funds`, `mint_token` | Build, sign and submit a native transaction in live mode |
@@ -80,7 +95,5 @@ langchain_tools = toolkit.to_langchain_tools()
 Spectrum swap execution, SigmaUSD minting and redemption, and Rosen bridging are unavailable. Their methods raise an error before building a transaction. The read-only quote and status methods remain.
 
 `ErgoToolkit` checks `send_funds` and `mint_token` through `SafetyConfig` before signing. These limits count ERG sent, not the 0.0011 ERG miner fee or tokens. Direct `TransactionBuilder` calls do not use `SafetyConfig`.
-
-The default receiver list permits valid P2PK wallet addresses. Add exact receiver addresses to restrict sends, or use `[]` to leave destinations unrestricted.
 
 Source and issues: [a-shannon/ergo-agent-sdk](https://github.com/a-shannon/ergo-agent-sdk).

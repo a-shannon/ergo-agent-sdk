@@ -109,7 +109,7 @@ sequenceDiagram
     Node-->>Agent: tx_id
 ```
 
-`ErgoToolkit.send_funds()` selects inputs and returns a transaction ID after submission.
+`ErgoToolkit.send_funds()` selects inputs, counts the payment for the limits, submits it and returns a dict with the `tx_id`. When the node gives no clear answer it raises `SubmissionUnknown`: check `get_transaction_status(tx_id)` before you pay again.
 
 ---
 
@@ -132,6 +132,7 @@ graph LR
 | `max_erg_per_tx` | 10 ERG | Limit ERG sent in one toolkit action |
 | `max_erg_per_day` | 50 ERG | Limit recorded ERG sent in 24 hours |
 | `rate_limit_per_hour` | 20 | Limit toolkit actions per hour |
+| `state_file` | None | Keep the counters in this file. Without it they start at zero after a restart |
 | `allowed_contracts` | `["wallet"]` | Permit valid P2PK receivers; exact addresses restrict sends |
 | `dry_run` | `False` | Return a preview without signing or submitting |
 
