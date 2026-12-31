@@ -30,7 +30,7 @@ import logging
 from typing import Any
 
 from ergo_agent.core.address import is_mainnet_address, validate_address
-from ergo_agent.core.node import ErgoNode
+from ergo_agent.core.node import ErgoNode, SubmissionUnknown
 from ergo_agent.core.wallet import Wallet
 from ergo_agent.defi.oracle import OracleReader
 from ergo_agent.defi.rosen import RosenBridge
@@ -182,6 +182,17 @@ class ErgoToolkit:
     # State-changing actions (validated by safety layer)
     # ------------------------------------------------------------------
 
+    def _submit(self, signed_tx: dict[str, Any], erg_spent: float) -> str:
+        """Count the payment before it is sent, so that a lost answer can not hide it from the limits."""
+        recorded_at = self._safety.record_action(erg_spent=erg_spent)
+        try:
+            return self._node.submit_transaction(signed_tx)
+        except SubmissionUnknown:
+            raise
+        except Exception:
+            self._safety.forget_action(recorded_at, erg_spent)
+            raise
+
     def send_funds(self, to: str, amount_erg: float, tokens: dict[str, int] | None = None) -> dict[str, Any]:
         """
         Send ERG and optionally multiple tokens to an address.
@@ -211,9 +222,7 @@ class ErgoToolkit:
         from ergo_agent.core.builder import TransactionBuilder
         tx = TransactionBuilder(self._node, self._wallet).send_funds(to, amount_erg, tokens).build()
         signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-
-        self._safety.record_action(erg_spent=amount_erg)
+        tx_id = self._submit(signed, amount_erg)
         logger.info(f"Sent {amount_erg} ERG and {len(tokens)} tokens to {to} — tx: {tx_id}")
         return {"status": "submitted", "tx_id": tx_id, "amount_erg": amount_erg, "tokens": tokens, "to": to}
 
@@ -265,9 +274,7 @@ class ErgoToolkit:
         ).build()
 
         signed = self._wallet.sign_transaction(tx, self._node)
-        tx_id = self._node.submit_transaction(signed)
-
-        self._safety.record_action(erg_spent=(MIN_BOX_VALUE_NANOERG * 2) / NANOERG_PER_ERG)
+        tx_id = self._submit(signed, (MIN_BOX_VALUE_NANOERG * 2) / NANOERG_PER_ERG)
 
         # In Ergo, token ID is exactly the first input's boxId
         new_token_id = tx["inputs"][0]["boxId"]
@@ -381,6 +388,9 @@ class ErgoToolkit:
         except SafetyViolation as e:
             logger.warning(f"Safety violation on {tool_name}: {e}")
             return json.dumps({"error": "safety_violation", "message": str(e)})
+        except SubmissionUnknown as e:
+            logger.error(f"Tool {tool_name}: {e}")
+            return json.dumps({"error": "submission_unknown", "tx_id": e.tx_id, "message": str(e)})
         except Exception as e:
             logger.error(f"Tool {tool_name} failed: {e}")
             return json.dumps({"error": str(e)})

@@ -118,12 +118,19 @@ class SafetyConfig:
                 f"Rate limit exceeded: {self.rate_limit_per_hour} actions/hour."
             )
 
-    def record_action(self, erg_spent: float = 0.0) -> None:
-        """Record a completed action for rate limiting and daily spend tracking."""
+    def record_action(self, erg_spent: float = 0.0) -> float:
+        """Record an action for rate limiting and daily spend tracking. Returns its timestamp."""
         now = time.time()
         self._action_timestamps.append(now)
         if erg_spent > 0:
             self._daily_spend_log.append((now, erg_spent))
+        return now
+
+    def forget_action(self, recorded_at: float, erg_spent: float = 0.0) -> None:
+        """Take back a recorded action which the node refused."""
+        self._action_timestamps.remove(recorded_at)
+        if erg_spent > 0:
+            self._daily_spend_log.remove((recorded_at, erg_spent))
 
     def get_status(self) -> dict[str, float | int | bool]:
         """Return current safety status for agent awareness."""

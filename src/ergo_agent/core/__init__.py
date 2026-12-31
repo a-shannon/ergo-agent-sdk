@@ -10,7 +10,7 @@ from ergo_agent.core.address import (
 )
 from ergo_agent.core.builder import TransactionBuilder, TransactionBuilderError
 from ergo_agent.core.models import Balance, Box, SwapQuote, Token, Transaction
-from ergo_agent.core.node import ErgoNode
+from ergo_agent.core.node import ErgoNode, ErgoNodeError, SubmissionUnknown
 from ergo_agent.core.wallet import Wallet
 
 __all__ = [
@@ -18,6 +18,8 @@ __all__ = [
     "Balance",
     "Box",
     "ErgoNode",
+    "ErgoNodeError",
+    "SubmissionUnknown",
     "SwapQuote",
     "Token",
     "Transaction",

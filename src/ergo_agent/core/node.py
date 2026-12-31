@@ -33,6 +33,17 @@ class ErgoNodeError(Exception):
     pass
 
 
+class SubmissionUnknown(ErgoNodeError):
+    """The node gave no clear answer, so the transaction may be on its way."""
+
+    def __init__(self, tx_id: str, reason: str) -> None:
+        super().__init__(
+            f"No clear answer from the node ({reason}). Transaction {tx_id} may be on its way: "
+            "check it before you pay again."
+        )
+        self.tx_id = tx_id
+
+
 class ErgoNode:
     """
     Synchronous client for the Ergo blockchain.
@@ -192,18 +203,33 @@ class ErgoNode:
 
         Returns:
             str: transaction ID
+
+        Raises:
+            SubmissionUnknown: no clear answer, the transaction may be on its way
+            ErgoNodeError: the transaction was refused or could not be sent
         """
+        tx_id = str(signed_tx.get("id"))
         own_node = bool(self._node_host()) and self._node_host() not in _PUBLIC_NODE_HOSTS
         url = (
             f"{self.node_url}/transactions" if own_node
             else f"{self.explorer_url}/api/v1/mempool/transactions/submit"
         )
-        response = self._client.post(url, json=signed_tx, headers=self._node_headers() if own_node else {})
+        try:
+            response = self._client.post(url, json=signed_tx, headers=self._node_headers() if own_node else {})
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
+            raise ErgoNodeError(f"Transaction not sent, no connection to {url}: {e}") from e
+        except httpx.HTTPError as e:
+            raise SubmissionUnknown(tx_id, type(e).__name__) from e
+        if response.status_code >= 500 or response.status_code == 408:
+            raise SubmissionUnknown(tx_id, f"status {response.status_code}")
         if response.status_code != 200:
             raise ErgoNodeError(
                 f"Transaction rejected: {response.status_code} — {response.text}"
             )
-        result = response.json()
+        try:
+            result = response.json()
+        except ValueError as e:
+            raise SubmissionUnknown(tx_id, "unreadable answer") from e
         return str(result.get("id", response.text) if isinstance(result, dict) else result)
 
     # ------------------------------------------------------------------
