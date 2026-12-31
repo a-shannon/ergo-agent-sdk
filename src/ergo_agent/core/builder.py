@@ -83,7 +83,7 @@ class TransactionBuilder:
         self._outputs.append({
             "type": "send_funds",
             "address": to,
-            "amount_nanoerg": int(amount_erg * NANOERG_PER_ERG),
+            "amount_nanoerg": round(amount_erg * NANOERG_PER_ERG),
             "tokens": tokens or {},
         })
         return self
@@ -191,7 +191,7 @@ class TransactionBuilder:
 
     def with_fee(self, fee_erg: float) -> TransactionBuilder:
         """Set a custom fee. Default is MIN_FEE (0.0011 ERG)."""
-        self._fee_nanoerg = int(fee_erg * NANOERG_PER_ERG)
+        self._fee_nanoerg = round(fee_erg * NANOERG_PER_ERG)
         return self
 
     def build(self) -> dict[str, Any]:
