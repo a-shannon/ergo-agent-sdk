@@ -2,7 +2,7 @@ Upgrade to 0.3.3; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
 
 # Changelog
 
-## 0.3.3 - not released yet
+## 0.3.3 - 2026-12-31
 
 - `get_transaction_status` returns `"pending"` with `block_id` and `inclusion_height` (never `"not_found"`) when a transaction is included in the newest block at 0 confirmations, eliminating a one-block `not_found` window between mempool and 1 confirmation.
 - `get_erg_price` raises `ErgoNodeError` (and `execute_tool("get_erg_price", {})` returns `{"error": ...}`) when both the on-chain oracle and Spectrum DEX fail or return a non-positive price, instead of returning `0.0`.
