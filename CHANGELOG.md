@@ -2,7 +2,7 @@ Upgrade to 0.3.2; versions 0.2.0, 0.2.1 and 0.3.0 are withdrawn.
 
 # Changelog
 
-## 0.3.2 - not released yet
+## 0.3.2 - 2026-12-31
 
 - `send_funds` sends exactly the amount that was asked. Before, 271 of the 9,999 amounts from 0.001 to 9.999 ERG arrived with one nanoERG less, for example 2.01 ERG, and a shop which checks the amount could refuse them.
 - A payment counts for the limits before it is sent. When the answer of the node gets lost, `SubmissionUnknown` names the transaction that has to be checked before the next payment.
