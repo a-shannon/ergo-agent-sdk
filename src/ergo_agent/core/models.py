@@ -100,6 +100,8 @@ class Transaction(BaseModel):
     outputs: list[dict[str, Any]]
     confirmed: bool = False
     confirmations: int = 0
+    block_id: str | None = None
+    inclusion_height: int | None = None
 
 
 class SwapQuote(BaseModel):

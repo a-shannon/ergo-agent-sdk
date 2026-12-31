@@ -51,7 +51,7 @@ def build_langchain_tools(toolkit: ErgoToolkit) -> list[Any]:
     def send_funds(to: str, amount_erg: float, tokens: dict[str, int] | None = None) -> str:
         """
         Send ERG and optionally multiple tokens to an Ergo address.
-        to: destination address (starts with '9')
+        to: destination address
         amount_erg: amount to send in ERG
         tokens: optional dict mapping token IDs to amounts
         """
@@ -63,6 +63,15 @@ def build_langchain_tools(toolkit: ErgoToolkit) -> list[Any]:
         """Check for pending (unconfirmed) transactions from this wallet."""
         import json
         return json.dumps(toolkit.get_mempool_status())
+
+    @lc_tool
+    def get_transaction_status(tx_id: str) -> str:
+        """
+        Check whether a transaction of this wallet is in a block.
+        tx_id: transaction ID from send_funds
+        """
+        import json
+        return json.dumps(toolkit.get_transaction_status(tx_id))
 
     @lc_tool
     def get_safety_status() -> str:
@@ -102,6 +111,7 @@ def build_langchain_tools(toolkit: ErgoToolkit) -> list[Any]:
         get_swap_quote,
         send_funds,
         get_mempool_status,
+        get_transaction_status,
         get_safety_status,
         get_sigmausd_state,
         get_rosen_bridge_status,

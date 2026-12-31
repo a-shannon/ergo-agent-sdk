@@ -30,7 +30,10 @@ _KNOWN_TOKENS: dict[str, tuple[str, int]] = {
 
 class ErgoNodeError(Exception):
     """Raised when the Ergo Node API returns an error."""
-    pass
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class SubmissionUnknown(ErgoNodeError):
@@ -153,14 +156,12 @@ class ErgoNode:
     # ------------------------------------------------------------------
 
     def get_transaction(self, tx_id: str) -> Transaction:
-        """Return a transaction by ID."""
-        data = self._get(f"/api/v1/transactions/{tx_id}")
-        return Transaction(
-            tx_id=tx_id,
-            inputs=data.get("inputs", []),
-            outputs=data.get("outputs", []),
-            confirmed=True,
-        )
+        """
+        Return a transaction which is in a block, with its block, height and confirmations.
+
+        A transaction which waits or does not exist raises ErgoNodeError with status_code 404.
+        """
+        return self._parse_transaction(self._get(f"/api/v1/transactions/{tx_id}"))
 
     def get_mempool_transactions(self, address: str) -> list[dict[str, Any]]:
         """Return pending (unconfirmed) transactions for an address."""
@@ -184,15 +185,7 @@ class ErgoNode:
         data = self._get(
             f"/api/v1/addresses/{address}/transactions?offset={offset}&limit={limit}"
         )
-        txs = []
-        for tx_data in data.get("items", []):
-            txs.append(Transaction(
-                tx_id=tx_data.get("id", ""),
-                inputs=tx_data.get("inputs", []),
-                outputs=tx_data.get("outputs", []),
-                confirmed=True,
-            ))
-        return txs
+        return [self._parse_transaction(tx) for tx in data.get("items", [])]
 
     def submit_transaction(self, signed_tx: dict[str, Any]) -> str:
         """
@@ -224,7 +217,7 @@ class ErgoNode:
             raise SubmissionUnknown(tx_id, f"status {response.status_code}")
         if response.status_code != 200:
             raise ErgoNodeError(
-                f"Transaction rejected: {response.status_code} — {response.text}"
+                f"Transaction rejected: {response.status_code} — {response.text}", response.status_code
             )
         try:
             result = response.json()
@@ -292,8 +285,21 @@ class ErgoNode:
         url = f"{self.explorer_url if explorer_path else self.node_url}{path}"
         response = self._client.get(url, headers={} if explorer_path else self._node_headers())
         if response.status_code != 200:
-            raise ErgoNodeError(f"API error {response.status_code} for {url}: {response.text}")
+            raise ErgoNodeError(
+                f"API error {response.status_code} for {url}: {response.text}", response.status_code
+            )
         return response.json()
+
+    def _parse_transaction(self, data: dict[str, Any]) -> Transaction:
+        return Transaction(
+            tx_id=data.get("id", ""),
+            inputs=data.get("inputs", []),
+            outputs=data.get("outputs", []),
+            confirmed=True,
+            confirmations=int(data.get("numConfirmations") or 0),
+            block_id=data.get("blockId"),
+            inclusion_height=data.get("inclusionHeight"),
+        )
 
     def _parse_box(self, data: dict[str, Any]) -> Box:
         tokens = [

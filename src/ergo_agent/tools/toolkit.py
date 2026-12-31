@@ -30,7 +30,7 @@ import logging
 from typing import Any
 
 from ergo_agent.core.address import is_mainnet_address, validate_address
-from ergo_agent.core.node import ErgoNode, SubmissionUnknown
+from ergo_agent.core.node import ErgoNode, ErgoNodeError, SubmissionUnknown
 from ergo_agent.core.wallet import Wallet
 from ergo_agent.defi.oracle import OracleReader
 from ergo_agent.defi.rosen import RosenBridge
@@ -154,6 +154,38 @@ class ErgoToolkit:
         return {
             "pending_count": len(pending),
             "pending_tx_ids": [tx.get("id", "") for tx in pending],
+        }
+
+    def get_transaction_status(self, tx_id: str) -> dict[str, Any]:
+        """
+        Check whether a transaction of this wallet is in a block.
+
+        Args:
+            tx_id: Transaction ID, for example from send_funds()
+
+        Returns:
+            dict with 'status' ("confirmed", "pending" or "not_found") and 'confirmations'
+        """
+        for _ in range(2):  # the transaction can get into a block between the two questions
+            try:
+                tx = self._node.get_transaction(tx_id)
+                return {
+                    "tx_id": tx_id,
+                    "status": "confirmed",
+                    "confirmations": tx.confirmations,
+                    "inclusion_height": tx.inclusion_height,
+                    "block_id": tx.block_id,
+                }
+            except ErgoNodeError as e:
+                if e.status_code != 404:
+                    raise
+            if tx_id in self.get_mempool_status()["pending_tx_ids"]:
+                return {"tx_id": tx_id, "status": "pending", "confirmations": 0}
+        return {
+            "tx_id": tx_id,
+            "status": "not_found",
+            "confirmations": 0,
+            "note": "This does not prove that it was not sent. Check again before you pay again.",
         }
 
     def get_safety_status(self) -> dict[str, Any]:
@@ -358,10 +390,14 @@ class ErgoToolkit:
         from ergo_agent.tools.langchain_tools import build_langchain_tools
         return build_langchain_tools(self)
 
-    def execute_tool(self, tool_name: str, tool_input: dict[str, Any]) -> str:
+    def execute_tool(self, tool_name: str, tool_input: dict[str, Any] | str | None = None) -> str:
         """
         Execute a tool by name with given inputs.
         Used by LLM frameworks to dispatch tool calls.
+
+        Args:
+            tool_name: Name from to_openai_tools(), to_anthropic_tools() or to_langchain_tools()
+            tool_input: The arguments as a dict, or as the JSON text that a model returns
 
         Returns:
             str: JSON-encoded result
@@ -371,6 +407,7 @@ class ErgoToolkit:
             "get_erg_price": lambda _: self.get_erg_price(),
             "get_swap_quote": lambda i: self.get_swap_quote(**i),
             "get_mempool_status": lambda _: self.get_mempool_status(),
+            "get_transaction_status": lambda i: self.get_transaction_status(**i),
             "get_safety_status": lambda _: self.get_safety_status(),
             "get_sigmausd_state": lambda _: self.get_sigmausd_state(),
             "get_rosen_bridge_status": lambda _: self.get_rosen_bridge_status(),
@@ -383,6 +420,8 @@ class ErgoToolkit:
             return json.dumps({"error": f"Unknown tool: {tool_name}"})
 
         try:
+            if isinstance(tool_input, str):
+                tool_input = json.loads(tool_input or "{}")
             result = fn(tool_input)
             return json.dumps(result, indent=2)
         except SafetyViolation as e:
